@@ -26,8 +26,8 @@ import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
 /// ```
 ///
 /// The Queries tab reads the cache of [client], so it shows what the cache
-/// holds, including queries set with `setQueryData`, hydrated or seeded
-/// from `initialData`. The overlay attaches its own tracker with
+/// holds, including queries set with `setQueryData`, seeded from
+/// `initialData`, failed or infinite. The overlay attaches its own tracker with
 /// [QoraClient.addTracker] for the timeline and the mutations, next to any
 /// tracker already installed, and detaches it when removed from the tree.
 ///
@@ -185,6 +185,8 @@ class _DevtoolsHostState extends State<DevtoolsHost> {
           widget.child,
           if (_panelOpen)
             _PanelScope(
+              // A new client or recorder rebuilds the panel state on it.
+              key: ValueKey((widget.client, _recorder)),
               client: widget.client,
               recorder: _recorder,
               child: QoraPanel(
@@ -206,6 +208,7 @@ class _DevtoolsHostState extends State<DevtoolsHost> {
 /// closes. Only the recorder outlives it.
 class _PanelScope extends StatefulWidget {
   const _PanelScope({
+    super.key,
     required this.client,
     required this.recorder,
     required this.child,

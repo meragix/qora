@@ -59,7 +59,8 @@ class QueriesController extends ChangeNotifier {
   int get fetchingCount =>
       _queries.where((q) => q.status == QueryStatus.fetching).length;
 
-  /// The id of the selected row, kept while the query stays cached.
+  /// The id of the selected row. Kept when the query leaves the cache, so
+  /// the row is selected again if the key comes back.
   QueryId? get selectedId => _selectedId;
 
   /// The selected row as of the last refresh, or `null` when nothing is
@@ -147,9 +148,10 @@ class QueriesController extends ChangeNotifier {
       views.add(QueryView.reuse(s, id: id, label: label));
     }
     _labels.removeWhere((id, _) => !seen.contains(id));
-    views.sort(
-      (a, b) => b.snapshot.createdAt.compareTo(a.snapshot.createdAt),
-    );
+    views.sort((a, b) {
+      final byAge = b.snapshot.createdAt.compareTo(a.snapshot.createdAt);
+      return byAge != 0 ? byAge : a.id.toString().compareTo(b.id.toString());
+    });
     return List.unmodifiable(views);
   }
 

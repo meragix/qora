@@ -120,6 +120,24 @@ void main() {
     expect(find.text('Refetch'), findsNothing);
   });
 
+  testWidgets('a new client while the panel is open shows its queries',
+      (tester) async {
+    await openPanel(tester);
+    // Created in the test zone, so its GC timer must end with the test.
+    final other = QoraClient();
+    other.setQueryData(const ['other'], 1);
+
+    await tester.pumpWidget(QoraDevtoolsOverlay(
+      client: other,
+      child: const SizedBox.expand(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('other'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+    other.dispose();
+  });
+
   testWidgets('setQueryData shows a row with its data as JSON', (tester) async {
     await openPanel(tester);
     client.setQueryData(const ['todo'], const _Todo('Buy milk'));

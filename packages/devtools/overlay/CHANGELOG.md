@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Queries tab reads the cache: hydrated, `initialData` and infinite queries show.
+- Queries tab reads the cache: `initialData`, failed and infinite queries show.
 - Nothing is serialized on the fetch path; data converts when opened.
 - Requires `qora` 1.5.0.
 

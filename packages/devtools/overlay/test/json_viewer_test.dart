@@ -31,4 +31,28 @@ void main() {
 
     expect(find.textContaining('Ada'), findsOneWidget);
   });
+
+  test('the copied text survives values JSON cannot encode', () {
+    expect(jsonViewerCopyText({'x': double.nan}), contains('NaN'));
+  });
+
+  testWidgets('a key with a slash does not open a nested branch',
+      (tester) async {
+    await tester.pumpWidget(host(const JsonViewer(
+      data: {
+        'a/b': {'slashed': 1},
+        'a': {
+          'b': {'nested': 2},
+        },
+      },
+    )));
+    await tester.tap(find.textContaining('1 keys').last); // 'a'
+    await tester.pump();
+    // Open a > b.
+    await tester.tap(find.textContaining('1 keys').last);
+    await tester.pump();
+
+    expect(find.textContaining('nested'), findsOneWidget);
+    expect(find.textContaining('slashed'), findsNothing);
+  });
 }

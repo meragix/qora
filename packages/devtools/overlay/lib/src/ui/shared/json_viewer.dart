@@ -96,6 +96,10 @@ class _JsonViewerState extends State<JsonViewer> {
     });
   }
 
+  /// Length-prefixed so a key containing the separator cannot collide with
+  /// a nested path.
+  static String _child(String path, String key) => '$path/${key.length}:$key';
+
   List<_Line> _flatten() {
     final lines = <_Line>[];
     void visit(Object? value, int depth, String? key, String path, bool last) {
@@ -122,13 +126,14 @@ class _JsonViewerState extends State<JsonViewer> {
         lines.add(_Line.branch(depth, key, open, path, open: true, last: true));
         if (isList) {
           for (var i = 0; i < length; i++) {
-            visit(value[i], depth + 1, '$i', '$path/$i', i == length - 1);
+            visit(
+                value[i], depth + 1, '$i', _child(path, '$i'), i == length - 1);
           }
         } else {
           final entries = (value as Map).entries.toList();
           for (var i = 0; i < entries.length; i++) {
             final e = entries[i];
-            visit(e.value, depth + 1, '${e.key}', '$path/${e.key}',
+            visit(e.value, depth + 1, '${e.key}', _child(path, '${e.key}'),
                 i == entries.length - 1);
           }
         }
@@ -152,10 +157,8 @@ class _JsonViewerState extends State<JsonViewer> {
     return lines;
   }
 
-  void _copy() {
-    final text = const JsonEncoder.withIndent('  ').convert(_value);
-    Clipboard.setData(ClipboardData(text: text));
-  }
+  void _copy() =>
+      Clipboard.setData(ClipboardData(text: jsonViewerCopyText(_value)));
 
   Widget _buildLine(_Line line) {
     final style = DevtoolsTypography.code;
@@ -284,3 +287,9 @@ class _Line {
   final bool open;
   final bool last;
 }
+
+/// The text the copy button puts on the clipboard. Values JSON cannot
+/// encode, such as `NaN`, are written with `toString()` instead of throwing.
+@visibleForTesting
+String jsonViewerCopyText(Object? value) =>
+    JsonEncoder.withIndent('  ', (v) => v.toString()).convert(value);

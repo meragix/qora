@@ -137,6 +137,8 @@ class QueryView {
       other.id == id &&
       other.status == status &&
       other.snapshot.observerCount == snapshot.observerCount &&
+      other.snapshot.isStale == snapshot.isStale &&
+      other.dataUpdatedAt == dataUpdatedAt &&
       other.snapshot.gcAt == snapshot.gcAt &&
       // Infinite snapshots build a new state object on every read: compare
       // what it holds rather than the object.
@@ -144,16 +146,26 @@ class QueryView {
       identical(other.snapshot.state.dataOrNull, snapshot.state.dataOrNull) &&
       identical(other.snapshot.state.errorOrNull, snapshot.state.errorOrNull);
 
-  /// The JSON encoding used as row identity. Non-JSON key parts are
-  /// encoded with `toString()` instead of throwing.
+  /// The JSON encoding used as row identity. Key parts are encoded like the
+  /// core encodes them, with their `toJson()`, so distinct keys never share a
+  /// row; a part without one falls back to `toString()`.
   static String encodeKey(List<dynamic> key) =>
-      jsonEncode(key, toEncodable: (part) => part.toString());
+      jsonEncode(key, toEncodable: _encodable);
 
   /// `['users', 42, {'page': 1}]` becomes `users  ›  42  ›  {"page":1}`.
   static String formatKey(List<dynamic> key) => key.map((part) {
-        if (part is Map || part is List) {
-          return jsonEncode(part, toEncodable: (p) => p.toString());
+        if (part == null || part is String || part is num || part is bool) {
+          return '$part';
         }
-        return '$part';
+        return jsonEncode(part, toEncodable: _encodable);
       }).join('  ›  ');
+
+  static Object? _encodable(Object? part) {
+    try {
+      // ignore: avoid_dynamic_calls
+      return (part as dynamic).toJson();
+    } catch (_) {
+      return part.toString();
+    }
+  }
 }

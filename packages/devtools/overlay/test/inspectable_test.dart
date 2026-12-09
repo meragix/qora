@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 
 class _Todo {
@@ -68,5 +69,42 @@ void main() {
     expect(toInspectable(DateTime.utc(2026)), '2026-01-01T00:00:00.000Z');
     expect(toInspectable(_Kind.a), 'a');
     expect(toInspectable(Object()), "Instance of 'Object'");
+  });
+
+  test('shows the pages of an infinite query', () {
+    final data = InfiniteData<List<int>, int>(
+      pages: const [
+        [1, 2],
+        [3],
+      ],
+      pageParams: const [0, 1],
+    );
+
+    expect(toInspectable(data), {
+      'pages': [
+        [1, 2],
+        [3],
+      ],
+      'pageParams': [0, 1],
+    });
+  });
+
+  test('stops at a cycle', () {
+    final m = <String, Object?>{};
+    m['a'] = m;
+    m['b'] = m;
+
+    expect(toInspectable(m), {'a': '<cycle>', 'b': '<cycle>'});
+  });
+
+  test('shared references deep down stay cheap', () {
+    Object? node = 1;
+    for (var i = 0; i < 40; i++) {
+      node = [node, node];
+    }
+    final watch = Stopwatch()..start();
+    toInspectable(node);
+
+    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
   });
 }

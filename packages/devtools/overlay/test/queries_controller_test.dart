@@ -27,6 +27,23 @@ class _FakeConnectivity implements ConnectivityManager {
   }
 }
 
+class _UserId {
+  const _UserId(this.value);
+  final int value;
+  Map<String, Object?> toJson() => {'id': value};
+}
+
+QueryDebugSnapshot _snap({required bool isStale}) => QueryDebugSnapshot(
+      key: const ['a'],
+      state: const Initial<Object?>(),
+      fetchStatus: FetchStatus.idle,
+      observerCount: 0,
+      isStale: isStale,
+      createdAt: DateTime(2026),
+      lastAccessedAt: DateTime(2026),
+      gcTime: const Duration(minutes: 5),
+    );
+
 void main() {
   late QoraClient client;
   late QueriesController controller;
@@ -176,7 +193,7 @@ void main() {
     expect(notifications, 0);
   });
 
-  test('the selection survives a refetch and clears on removal', () async {
+  test('the selection survives a refetch and is empty while removed', () async {
     client.setQueryData<int>(['a'], 1);
     await pumpEventQueue();
     controller.select(row(['a']).id);
@@ -218,5 +235,26 @@ void main() {
     expect(controller.canEditSelected, isFalse);
     controller.remove();
     expect(client.debugQuerySnapshot(['feed'], infinite: true), isNotNull);
+  });
+
+  test('keys with custom objects get distinct rows and labels', () async {
+    client
+      ..setQueryData<int>(const ['user', _UserId(1)], 1)
+      ..setQueryData<int>(const ['user', _UserId(2)], 2);
+    await pumpEventQueue();
+
+    final ids = controller.queries.map((q) => q.id).toSet();
+    final labels = controller.queries.map((q) => q.label).toSet();
+    expect(ids, hasLength(2));
+    expect(labels, hasLength(2));
+    expect(labels, contains(contains('"id":1')));
+  });
+
+  test('an inactive query going stale counts as a change', () {
+    final fresh = QueryView.from(_snap(isStale: false));
+    final stale = QueryView.from(_snap(isStale: true));
+
+    expect(fresh.status, stale.status);
+    expect(fresh.sameAs(stale), isFalse);
   });
 }

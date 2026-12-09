@@ -1,3 +1,5 @@
+import 'package:qora/qora.dart';
+
 /// Converts a live cache value into a JSON-like tree (maps, lists, strings,
 /// numbers, booleans, null) for the data viewers.
 ///
@@ -5,42 +7,72 @@
 /// is converted with [toJson] when given (the query's `QoraOptions.toJson`),
 /// then with its own `toJson()` method, then shown as `toString()`. A
 /// throwing conversion falls back to the next one, so a broken model never
-/// breaks the panel.
+/// breaks the panel. An [InfiniteData] shows its pages and page params.
+///
+/// A value that contains itself shows `<cycle>` where it repeats, and the
+/// tree stops growing after a fixed number of nodes, so shared references
+/// cannot make the conversion explode.
 Object? toInspectable(Object? value, {Object? Function(Object?)? toJson}) =>
-    _convert(value, toJson, 0);
+    _Converter(toJson).convert(value, 0);
 
-const _maxDepth = 64;
+class _Converter {
+  _Converter(this._rootToJson);
 
-Object? _convert(Object? value, Object? Function(Object?)? toJson, int depth) {
-  if (depth > _maxDepth) return '…';
-  if (value == null || value is bool || value is num || value is String) {
-    return value;
-  }
-  // The query's own serializer wins for any root value, collections
-  // included: a List<Post> option must not be bypassed by the list walk.
-  if (toJson != null && depth == 0) {
+  static const _maxDepth = 64;
+  static const _maxNodes = 20000;
+
+  final Object? Function(Object?)? _rootToJson;
+  final Set<Object> _visiting = Set.identity();
+  int _nodes = 0;
+
+  Object? convert(Object? value, int depth) {
+    if (depth > _maxDepth || ++_nodes > _maxNodes) return '…';
+    if (value == null || value is bool || value is num || value is String) {
+      return value;
+    }
+    if (!_visiting.add(value)) return '<cycle>';
     try {
-      return _convert(toJson(value), null, depth + 1);
-    } catch (_) {
-      // Fall through to the generic conversion.
+      return _convertObject(value, depth);
+    } finally {
+      _visiting.remove(value);
     }
   }
-  if (value is Map) {
-    return {
-      for (final e in value.entries)
-        e.key.toString(): _convert(e.value, toJson, depth + 1),
-    };
-  }
-  if (value is Iterable) {
-    return [for (final item in value) _convert(item, toJson, depth + 1)];
-  }
-  if (value is DateTime) return value.toIso8601String();
-  if (value is Enum) return value.name;
-  try {
-    // ignore: avoid_dynamic_calls
-    final json = (value as dynamic).toJson();
-    return _convert(json as Object?, null, depth + 1);
-  } catch (_) {
-    return value.toString();
+
+  Object? _convertObject(Object value, int depth) {
+    // The query's own serializer wins for any root value, collections
+    // included: a List<Post> option must not be bypassed by the list walk.
+    final rootToJson = _rootToJson;
+    if (rootToJson != null && depth == 0) {
+      try {
+        final json = rootToJson(value);
+        if (!identical(json, value)) return convert(json, depth + 1);
+      } catch (_) {
+        // Fall through to the generic conversion.
+      }
+    }
+    if (value is Map) {
+      return {
+        for (final e in value.entries)
+          e.key.toString(): convert(e.value, depth + 1),
+      };
+    }
+    if (value is Iterable) {
+      return [for (final item in value) convert(item, depth + 1)];
+    }
+    if (value is InfiniteData) {
+      return {
+        'pages': convert(value.pages, depth + 1),
+        'pageParams': convert(value.pageParams, depth + 1),
+      };
+    }
+    if (value is DateTime) return value.toIso8601String();
+    if (value is Enum) return value.name;
+    try {
+      // ignore: avoid_dynamic_calls
+      final json = (value as dynamic).toJson();
+      return convert(json as Object?, depth + 1);
+    } catch (_) {
+      return value.toString();
+    }
   }
 }
