@@ -36,13 +36,10 @@ import 'package:qora_devtools_extension/src/vm/extension_registrar.dart';
 /// ## With the in-app overlay
 ///
 /// ```dart
-/// final overlay = OverlayTracker();
+/// if (kDebugMode) QoraDevtools.setup(client);
 ///
-/// if (kDebugMode) {
-///   QoraDevtools.setup(client, additionalTrackers: [overlay]);
-/// }
-///
-/// runApp(QoraInspector(tracker: overlay, child: MyApp(client: client)));
+/// // The overlay attaches its own tracker next to this one.
+/// runApp(QoraDevtoolsOverlay(client: client, child: MyApp(client: client)));
 /// ```
 ///
 /// ## Release builds
@@ -53,18 +50,17 @@ import 'package:qora_devtools_extension/src/vm/extension_registrar.dart';
 abstract final class QoraDevtools {
   /// Wires the DevTools bridge to [client] in a single call.
   ///
-  /// [client] — the [QoraClient] to observe. Must have been created with the
+  /// [client] is the [QoraClient] to observe. Must have been created with the
   /// default [NoOpTracker] (i.e. without an explicit `tracker:` argument);
   /// passing a client that already has an active tracker is a programming
   /// error and asserts in debug mode.
   ///
-  /// [additionalTrackers] — extra [QoraTracker] implementations to activate
+  /// [additionalTrackers] lists extra [QoraTracker] implementations to activate
   /// alongside [VmTracker].  When non-empty, a [MultiTracker] is created so
-  /// every tracker receives the same events.  Typical use: pass an
-  /// [OverlayTracker] here to display the in-app DevTools panel while the IDE
-  /// extension is also connected.
+  /// every tracker receives the same events.  The in-app overlay does not
+  /// need this: it attaches itself with `QoraClient.addTracker`.
   ///
-  /// [maxBuffer] — ring-buffer size for [VmTracker] (default 500 events).
+  /// [maxBuffer] is the ring-buffer size for [VmTracker] (default 500 events).
   /// Tune down on memory-constrained devices.
   static void setup(
     QoraClient client, {
