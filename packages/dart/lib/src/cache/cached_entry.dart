@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:qora/src/client/qora_client.dart';
 import 'package:qora/src/config/qora_options.dart';
 import 'package:qora/src/state/qora_state.dart';
@@ -26,6 +27,12 @@ class CacheEntry<T> {
   DateTime lastAccessedAt;
 
   int _subscriberCount = 0;
+
+  /// Called after every change a debug snapshot shows: state, observer
+  /// count, stale flag. Set by [QoraClient] to feed
+  /// [QoraClient.debugCacheEvents]; not for application code.
+  @internal
+  void Function()? onDebugChange;
 
   /// The [QoraOptions] used on the most recent fetch.
   ///
@@ -83,6 +90,7 @@ class CacheEntry<T> {
     if (!_controller.isClosed) {
       _controller.add(newState);
     }
+    onDebugChange?.call();
   }
 
   // ── Subscriber tracking ──────────────────────────────────────────────────
@@ -97,12 +105,14 @@ class CacheEntry<T> {
   void addSubscriber() {
     _subscriberCount++;
     touch();
+    onDebugChange?.call();
   }
 
   /// Decrement subscriber count.
   void removeSubscriber() {
     if (_subscriberCount > 0) _subscriberCount--;
     touch();
+    onDebugChange?.call();
   }
 
   // ── Staleness & eviction ─────────────────────────────────────────────────
@@ -133,6 +143,7 @@ class CacheEntry<T> {
   /// trigger a background SWR revalidation.
   void markStale() {
     _forcedStale = true;
+    onDebugChange?.call();
   }
 
   /// Force this entry into [Failure] state, preserving any [previousData].
@@ -186,6 +197,7 @@ class CacheEntry<T> {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    onDebugChange = null;
     refetchTimer?.cancel();
     gcTimer?.cancel();
     _controller.close();

@@ -8,6 +8,8 @@ import 'package:qora/src/cache/query_cache.dart';
 import 'package:qora/src/cancellation/cancel_token.dart';
 import 'package:qora/src/config/qora_client_config.dart';
 import 'package:qora/src/config/qora_options.dart';
+import 'package:qora/src/debug/query_cache_event.dart';
+import 'package:qora/src/debug/query_debug_snapshot.dart';
 import 'package:qora/src/infinite/infinite_cache_entry.dart';
 import 'package:qora/src/infinite/infinite_data.dart';
 import 'package:qora/src/infinite/infinite_query_state.dart';
@@ -24,6 +26,7 @@ import 'package:qora/src/persistence/persist_qora_client.dart';
 import 'package:qora/src/persistence/qora_serializer.dart';
 import 'package:qora/src/state/qora_state.dart';
 import 'package:qora/src/tag/query_tag.dart';
+import 'package:qora/src/tracking/multi_tracker.dart';
 import 'package:qora/src/tracking/no_op_tracker.dart';
 import 'package:qora/src/tracking/qora_tracker.dart';
 import 'package:qora/src/utils/qora_exception.dart';
@@ -145,13 +148,45 @@ class QoraClient implements MutationTracker {
   ///
   /// Defaults to [NoOpTracker] (zero overhead).  Replaced by [setTracker]
   /// in debug/profile builds to enable DevTools reporting.
+  ///
+  /// Always [_baseTracker] and [_addedTrackers] combined, recomputed when
+  /// either changes, so the hot path reads a single field.
   QoraTracker _tracker;
+
+  /// The tracker passed to the constructor or to [setTracker].
+  QoraTracker _baseTracker;
+
+  /// Trackers attached with [addTracker], in attachment order.
+  final List<QoraTracker> _addedTrackers = [];
 
   late final QueryCache _cache = QueryCache(
     maxSize: config.maxCacheSize,
-    onEvict: config.onCacheEvict,
+    onEvict: _onCacheEvict,
     canEvict: _isEvictable,
   );
+
+  void _onCacheEvict(List<dynamic> key) {
+    config.onCacheEvict?.call(key);
+    _emitCacheEvent(QueryCacheEventType.removed, key);
+  }
+
+  /// Feeds [debugCacheEvents]. Events are only built while someone listens.
+  final StreamController<QueryCacheEvent> _cacheEventBus =
+      StreamController<QueryCacheEvent>.broadcast();
+
+  void _emitCacheEvent(
+    QueryCacheEventType type,
+    List<dynamic> key, {
+    bool isInfinite = false,
+  }) {
+    if (!_cacheEventBus.hasListener || _cacheEventBus.isClosed) return;
+    _cacheEventBus.add(
+      QueryCacheEvent(type: type, key: key, isInfinite: isInfinite),
+    );
+  }
+
+  /// When the GC timer of each inactive entry fires, for [debugQuerySnapshot].
+  final Expando<DateTime> _gcDeadlines = Expando<DateTime>('gcDeadline');
 
   /// In-flight request futures, keyed by stringified normalised key.
   ///
@@ -303,6 +338,7 @@ class QoraClient implements MutationTracker {
   QoraClient({QoraClientConfig? config, QoraTracker? tracker})
       : config = config ?? const QoraClientConfig(),
         _tracker = tracker ?? const NoOpTracker(),
+        _baseTracker = tracker ?? const NoOpTracker(),
         _offlineMutationQueue = OfflineMutationQueue() {
     _startEvictionTimer();
   }
@@ -487,14 +523,66 @@ class QoraClient implements MutationTracker {
   /// final client = QoraClient(config: ...);
   /// if (kDebugMode) QoraDevtools.setup(client);
   /// ```
+  ///
+  /// Trackers attached with [addTracker] are kept and keep receiving events.
   void setTracker(QoraTracker tracker) {
     assert(
-      _tracker is NoOpTracker,
+      _baseTracker is NoOpTracker,
       'QoraClient.setTracker() called when a non-default tracker is already '
-      'installed ($_tracker). '
+      'installed ($_baseTracker). '
       'Configure the tracker once, before any queries are issued.',
     );
-    _tracker = tracker;
+    _baseTracker = tracker;
+    _composeTrackers();
+  }
+
+  /// Attaches [tracker] next to the trackers already installed.
+  ///
+  /// Unlike [setTracker], this can be called at any time and any number of
+  /// times: the constructor tracker, the one passed to [setTracker] and
+  /// every added tracker all receive every event, in that order. A tracker
+  /// attached after queries ran only sees what happens from then on.
+  ///
+  /// Used by DevTools surfaces that attach themselves, such as the in-app
+  /// overlay, so they run next to the IDE extension without wiring:
+  ///
+  /// ```dart
+  /// client.addTracker(recorder);
+  /// // later
+  /// client.removeTracker(recorder);
+  /// ```
+  ///
+  /// Adding the same instance twice has no effect. [dispose] disposes every
+  /// attached tracker; [removeTracker] does not.
+  void addTracker(QoraTracker tracker) {
+    _assertNotDisposed();
+    if (_addedTrackers.any((t) => identical(t, tracker))) return;
+    _addedTrackers.add(tracker);
+    _composeTrackers();
+  }
+
+  /// Detaches a tracker attached with [addTracker], without disposing it.
+  ///
+  /// Returns `false` when [tracker] was not attached with [addTracker]. The
+  /// tracker from the constructor or [setTracker] cannot be removed.
+  bool removeTracker(QoraTracker tracker) {
+    final index = _addedTrackers.indexWhere((t) => identical(t, tracker));
+    if (index < 0) return false;
+    _addedTrackers.removeAt(index);
+    _composeTrackers();
+    return true;
+  }
+
+  void _composeTrackers() {
+    final all = [
+      if (_baseTracker is! NoOpTracker) _baseTracker,
+      ..._addedTrackers,
+    ];
+    _tracker = switch (all.length) {
+      0 => const NoOpTracker(),
+      1 => all.single,
+      _ => MultiTracker(all),
+    };
   }
 
   /// Returns a stream of [FetchStatus] changes for [key].
@@ -1442,6 +1530,14 @@ class QoraClient implements MutationTracker {
     for (final cached in _cache.entries) {
       _removedEntries[cached.value] = true;
     }
+    if (_cacheEventBus.hasListener) {
+      for (final key in _cache.keys.toList()) {
+        _emitCacheEvent(QueryCacheEventType.removed, key);
+      }
+      for (final key in _infiniteCache.keys.toList()) {
+        _emitCacheEvent(QueryCacheEventType.removed, key, isInfinite: true);
+      }
+    }
     _cache.clear();
     _tagIndex.clear();
     for (final entry in _infiniteCache.values) {
@@ -1643,6 +1739,125 @@ class QoraClient implements MutationTracker {
     };
   }
 
+  // ── Debug inspection ──────────────────────────────────────────────────────
+
+  /// Every entry added to, changed in or removed from the cache, regular and
+  /// infinite queries alike. For debugging tools; apps should watch queries
+  /// with [watchQuery] or [watchState] instead.
+  ///
+  /// Events name the entry without its state: read it with
+  /// [debugQuerySnapshot] when you handle the event. Changes arrive one event
+  /// each, so a refetch of 50 queries emits about 150 events; batch them,
+  /// for example once per frame, before rebuilding a UI.
+  ///
+  /// Nothing is built while the stream has no listener, so leaving it unused
+  /// costs one check per change.
+  ///
+  /// ```dart
+  /// client.debugCacheEvents.listen((event) {
+  ///   final snapshot = client.debugQuerySnapshot(
+  ///     event.key,
+  ///     infinite: event.isInfinite,
+  ///   );
+  ///   print('${event.type.name} ${event.key}: ${snapshot?.state}');
+  /// });
+  /// ```
+  Stream<QueryCacheEvent> get debugCacheEvents => _cacheEventBus.stream;
+
+  /// What the cache holds for [key] right now, or `null` when it holds
+  /// nothing. Pass [infinite] `true` to read an infinite query, which lives
+  /// in a separate cache and may share its key with a regular query.
+  ///
+  /// Reading a snapshot does not count as an access: it never delays garbage
+  /// collection.
+  QueryDebugSnapshot? debugQuerySnapshot(Object key, {bool infinite = false}) {
+    final normalized = normalizeKey(key);
+    if (infinite) {
+      final entry = _infiniteCache.get(normalized);
+      return entry == null ? null : _infiniteSnapshot(normalized, entry);
+    }
+    final entry = _cache.peek(normalized);
+    return entry == null ? null : _snapshot(normalized, entry);
+  }
+
+  /// Snapshots of every cached query, regular ones first, each group in
+  /// insertion order.
+  List<QueryDebugSnapshot> debugQuerySnapshots() => [
+        for (final e in _cache.entries) _snapshot(e.key, e.value),
+        for (final e in _infiniteCache.entries)
+          _infiniteSnapshot(e.key, e.value),
+      ];
+
+  QueryDebugSnapshot _snapshot(List<dynamic> key, CacheEntry<dynamic> entry) {
+    final options = entry.lastOptions;
+    final gcTime = _gcTimeOf(entry);
+    DateTime? gcAt;
+    if (!entry.isActive) {
+      // Garbage collected by its GC timer or by the eviction sweep, whichever
+      // comes first.
+      final sweep = entry.lastAccessedAt.add(gcTime);
+      final timer = _gcDeadlines[entry];
+      gcAt = timer != null && timer.isBefore(sweep) ? timer : sweep;
+    }
+    return QueryDebugSnapshot(
+      key: List<dynamic>.unmodifiable(key),
+      state: entry.state,
+      fetchStatus: _getFetchStatus(_stringKey(key)),
+      observerCount: entry.subscriberCount,
+      isStale: entry.isStale(
+        options?.staleTime ?? config.defaultOptions.staleTime,
+      ),
+      createdAt: entry.createdAt,
+      lastAccessedAt: entry.lastAccessedAt,
+      options: options,
+      gcTime: gcTime,
+      gcAt: gcAt,
+    );
+  }
+
+  QueryDebugSnapshot _infiniteSnapshot(
+    List<dynamic> key,
+    InfiniteCacheEntry<dynamic, dynamic> entry,
+  ) {
+    final gcTime = config.defaultOptions.gcTime;
+    final infinite = entry.state;
+    final QoraState<Object?> state = switch (infinite) {
+      InfiniteInitial() => const Initial<Object?>(),
+      InfiniteLoading() => const Loading<Object?>(),
+      InfiniteSuccess(:final data, :final updatedAt) =>
+        Success<Object?>(data: data, updatedAt: updatedAt),
+      InfiniteFailure(:final error, :final stackTrace, :final previousData) =>
+        Failure<Object?>(
+          error: error,
+          stackTrace: stackTrace,
+          previousData: previousData,
+        ),
+    };
+    final isFetching = switch (infinite) {
+      InfiniteLoading() => true,
+      InfiniteSuccess(
+        :final isFetchingNextPage,
+        :final isFetchingPreviousPage
+      ) =>
+        isFetchingNextPage || isFetchingPreviousPage,
+      _ => false,
+    };
+    return QueryDebugSnapshot(
+      key: List<dynamic>.unmodifiable(key),
+      isInfinite: true,
+      state: state,
+      fetchStatus: isFetching ? FetchStatus.fetching : FetchStatus.idle,
+      observerCount: entry.subscriberCount,
+      isStale: false,
+      createdAt: entry.createdAt,
+      lastAccessedAt: entry.lastAccessedAt,
+      gcTime: gcTime,
+      // The GC timer starts when the last observer leaves, which also
+      // touches the entry.
+      gcAt: entry.isActive ? null : entry.lastAccessedAt.add(gcTime),
+    );
+  }
+
   // ── Persistence hooks ────────────────────────────────────────────────────
 
   /// Extension point for subclasses. Called synchronously after every
@@ -1783,6 +1998,7 @@ class QoraClient implements MutationTracker {
     _fetchStatusBus.clear();
     _mutationBus.close();
     _fetchingCountBus.close();
+    _cacheEventBus.close();
     _tracker.dispose();
     _log('QoraClient disposed');
   }
@@ -1906,8 +2122,9 @@ class QoraClient implements MutationTracker {
     return FetchStatus.idle;
   }
 
-  void _emitFetchStatus(String sk, FetchStatus status) {
+  void _emitFetchStatus(List<dynamic> key, String sk, FetchStatus status) {
     _fetchStatusBus[sk]?.add(status);
+    _emitCacheEvent(QueryCacheEventType.updated, key);
   }
 
   void _emitFetchingCount() {
@@ -2003,7 +2220,7 @@ class QoraClient implements MutationTracker {
       if (cached != null) {
         // Serve cache now; queue a background refetch for when online.
         _pausedFetches[sk] = _replayOf<T>(key, entry, fetcher, opts);
-        _emitFetchStatus(sk, FetchStatus.paused);
+        _emitFetchStatus(key, sk, FetchStatus.paused);
         _log('offlineFirst: serving cache, queuing refetch: $key');
         return Future.value(cached as T);
       }
@@ -2019,7 +2236,7 @@ class QoraClient implements MutationTracker {
     if (!shouldKeepData) {
       entry.updateState(Loading<T>(previousData: previousData));
     }
-    _emitFetchStatus(sk, FetchStatus.fetching);
+    _emitFetchStatus(key, sk, FetchStatus.fetching);
     _tracker.onQueryFetching(sk);
 
     // invalidate() drops this fetch's dedup entry, so a newer fetch may run
@@ -2055,7 +2272,7 @@ class QoraClient implements MutationTracker {
       if (!isRemoved() &&
           !_pendingRequests.containsKey(sk) &&
           !_pausedFetches.containsKey(sk)) {
-        _emitFetchStatus(sk, FetchStatus.idle);
+        _emitFetchStatus(key, sk, FetchStatus.idle);
       }
     }
 
@@ -2312,7 +2529,7 @@ class QoraClient implements MutationTracker {
     // Register for replay on reconnect.
     _pausedFetches[sk] = _replayOf<T>(key, entry, fetcher, opts);
 
-    _emitFetchStatus(sk, FetchStatus.paused);
+    _emitFetchStatus(key, sk, FetchStatus.paused);
     _log('Paused (offline): $key');
 
     if (previousData != null) {
@@ -2443,7 +2660,10 @@ class QoraClient implements MutationTracker {
 
     _log('Cache MISS: $key');
     final entry = CacheEntry<T>(state: Initial<T>());
+    entry.onDebugChange =
+        () => _emitCacheEvent(QueryCacheEventType.updated, key);
     _cache.set(key, entry);
+    _emitCacheEvent(QueryCacheEventType.added, key);
     return entry;
   }
 
@@ -2459,7 +2679,10 @@ class QoraClient implements MutationTracker {
     final entry = InfiniteCacheEntry<TData, TPageParam>(
       state: const InfiniteInitial(),
     );
+    entry.onDebugChange = () =>
+        _emitCacheEvent(QueryCacheEventType.updated, key, isInfinite: true);
     _infiniteCache.set(key, entry);
+    _emitCacheEvent(QueryCacheEventType.added, key, isInfinite: true);
     return entry;
   }
 
@@ -2473,6 +2696,7 @@ class QoraClient implements MutationTracker {
     entry.gcTimer = Timer(config.defaultOptions.gcTime, () {
       if (!entry.isActive) {
         _infiniteCache.remove(key);
+        _emitCacheEvent(QueryCacheEventType.removed, key, isInfinite: true);
         _log('GC removed infinite: $key');
       }
     });
@@ -2487,6 +2711,7 @@ class QoraClient implements MutationTracker {
     if (entry == null || entry.isActive) return;
 
     entry.gcTimer?.cancel();
+    _gcDeadlines[entry] = DateTime.now().add(_gcTimeOf(entry));
     entry.gcTimer = Timer(_gcTimeOf(entry), () {
       if (entry.isActive) return;
       if (!_isEvictable(key, entry)) {

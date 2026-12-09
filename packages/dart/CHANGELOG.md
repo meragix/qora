@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `debugCacheEvents`, `debugQuerySnapshot()` and `debugQuerySnapshots()` let debugging tools read the cache.
+- `addTracker()` and `removeTracker()` attach extra trackers at any time.
+
 ## [1.4.1] - 2026-11-17
 
 ### Fixed

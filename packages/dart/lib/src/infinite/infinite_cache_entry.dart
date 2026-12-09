@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
 import 'package:qora/src/client/qora_client.dart';
 import 'package:qora/src/config/qora_options.dart';
 import 'package:qora/src/state/qora_state.dart';
@@ -27,6 +28,12 @@ class InfiniteCacheEntry<TData, TPageParam> {
   DateTime lastAccessedAt;
 
   int _subscriberCount = 0;
+
+  /// Called after every change a debug snapshot shows: state, observer
+  /// count, stale flag. Set by [QoraClient] to feed
+  /// [QoraClient.debugCacheEvents]; not for application code.
+  @internal
+  void Function()? onDebugChange;
 
   /// Garbage-collection timer, scheduled after the last subscriber
   /// unsubscribes and [QoraOptions.gcTime] has elapsed.
@@ -78,6 +85,7 @@ class InfiniteCacheEntry<TData, TPageParam> {
     if (!_controller.isClosed) {
       _controller.add(newState);
     }
+    onDebugChange?.call();
   }
 
   // ── Subscriber tracking ──────────────────────────────────────────────────
@@ -92,12 +100,14 @@ class InfiniteCacheEntry<TData, TPageParam> {
   void addSubscriber() {
     _subscriberCount++;
     touch();
+    onDebugChange?.call();
   }
 
   /// Decrement subscriber count.
   void removeSubscriber() {
     if (_subscriberCount > 0) _subscriberCount--;
     touch();
+    onDebugChange?.call();
   }
 
   // ── Eviction ─────────────────────────────────────────────────────────────
@@ -122,6 +132,7 @@ class InfiniteCacheEntry<TData, TPageParam> {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    onDebugChange = null;
     gcTimer?.cancel();
     _controller.close();
   }
