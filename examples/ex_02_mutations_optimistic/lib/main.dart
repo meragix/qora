@@ -7,7 +7,6 @@ import 'package:qora_flutter/qora_flutter.dart';
 import 'screens/user_list_screen.dart';
 
 void main() {
-  final overlay = OverlayTracker();
   final qoraClient = QoraClient(
     config: const QoraClientConfig(
       defaultOptions: QoraOptions(
@@ -19,13 +18,12 @@ void main() {
   );
 
   if (kDebugMode) {
-    QoraDevtools.setup(qoraClient, additionalTrackers: [overlay]);
+    QoraDevtools.setup(qoraClient);
   }
 
   runApp(
-    QoraInspector(
-      tracker: overlay,
-      client: kDebugMode ? qoraClient : null,
+    QoraDevtoolsOverlay(
+      client: qoraClient,
       child: MyApp(qoraClient: qoraClient),
     ),
   );
@@ -43,7 +41,7 @@ class MyApp extends StatelessWidget {
       lifecycleManager: FlutterLifecycleManager(qoraClient: qoraClient),
       connectivityManager: FlutterConnectivityManager(),
       child: MaterialApp(
-        title: 'Qora — Optimistic Mutations',
+        title: 'Qora: Optimistic Mutations',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
@@ -62,7 +60,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Qora — Optimistic Mutations'),
+        title: const Text('Qora: Optimistic Mutations'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: ListView(
