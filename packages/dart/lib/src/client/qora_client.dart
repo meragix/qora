@@ -539,7 +539,7 @@ class QoraClient implements MutationTracker {
   /// Attaches [tracker] next to the trackers already installed.
   ///
   /// Unlike [setTracker], this can be called at any time and any number of
-  /// times: the constructor tracker, the one passed to [setTracker] and
+  /// times: the base tracker (from the constructor or [setTracker]) and
   /// every added tracker all receive every event, in that order. A tracker
   /// attached after queries ran only sees what happens from then on.
   ///
@@ -552,11 +552,15 @@ class QoraClient implements MutationTracker {
   /// client.removeTracker(recorder);
   /// ```
   ///
-  /// Adding the same instance twice has no effect. [dispose] disposes every
+  /// Adding an instance already attached, the base tracker included, has no
+  /// effect. [dispose] disposes every
   /// attached tracker; [removeTracker] does not.
   void addTracker(QoraTracker tracker) {
     _assertNotDisposed();
-    if (_addedTrackers.any((t) => identical(t, tracker))) return;
+    if (identical(tracker, _baseTracker) ||
+        _addedTrackers.any((t) => identical(t, tracker))) {
+      return;
+    }
     _addedTrackers.add(tracker);
     _composeTrackers();
   }
@@ -1484,8 +1488,14 @@ class QoraClient implements MutationTracker {
     final normalized = normalizeKey(key);
     final sk = _stringKey(normalized);
     final removed = _cache.peek(normalized);
-    if (removed != null) _removedEntries[removed] = true;
-    _cache.remove(normalized);
+    if (removed != null) {
+      _removedEntries[removed] = true;
+      _cache.remove(normalized);
+    } else {
+      // Nothing left the cache, so no debug event; onCacheEvict still fires
+      // as it always has.
+      config.onCacheEvict?.call(normalized);
+    }
     _unregisterTags(sk);
     _pendingRequests.remove(sk);
     _emitFetchingCount();
@@ -1782,6 +1792,9 @@ class QoraClient implements MutationTracker {
 
   /// Snapshots of every cached query, regular ones first, each group in
   /// insertion order.
+  ///
+  /// Data restored by [PersistQoraClient.hydrate] enters the cache when the
+  /// app first reads its key, so it appears from then on.
   List<QueryDebugSnapshot> debugQuerySnapshots() => [
         for (final e in _cache.entries) _snapshot(e.key, e.value),
         for (final e in _infiniteCache.entries)
@@ -1852,9 +1865,11 @@ class QoraClient implements MutationTracker {
       createdAt: entry.createdAt,
       lastAccessedAt: entry.lastAccessedAt,
       gcTime: gcTime,
-      // The GC timer starts when the last observer leaves, which also
-      // touches the entry.
-      gcAt: entry.isActive ? null : entry.lastAccessedAt.add(gcTime),
+      // Only an armed timer collects an infinite entry: one never watched
+      // stays until removed.
+      gcAt: !entry.isActive && (entry.gcTimer?.isActive ?? false)
+          ? _gcDeadlines[entry]
+          : null,
     );
   }
 
@@ -2693,7 +2708,10 @@ class QoraClient implements MutationTracker {
     InfiniteCacheEntry<dynamic, dynamic> entry,
   ) {
     entry.gcTimer?.cancel();
+    _gcDeadlines[entry] = DateTime.now().add(config.defaultOptions.gcTime);
     entry.gcTimer = Timer(config.defaultOptions.gcTime, () {
+      // After clearCache or removal, a new entry may own this key.
+      if (!identical(_infiniteCache.get(key), entry)) return;
       if (!entry.isActive) {
         _infiniteCache.remove(key);
         _emitCacheEvent(QueryCacheEventType.removed, key, isInfinite: true);

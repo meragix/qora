@@ -8,7 +8,10 @@ enum QueryCacheEventType {
   added,
 
   /// Something a [QoraClient.debugQuerySnapshot] shows changed: state, fetch
-  /// status, observer count or the stale flag.
+  /// status, observer count or a [QoraClient.markStale].
+  ///
+  /// Time passing emits nothing: data going stale after `staleTime` and an
+  /// entry reaching its `gcAt` are not events.
   updated,
 
   /// The entry left the cache: [QoraClient.removeQuery], [QoraClient.clear],

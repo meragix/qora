@@ -410,4 +410,93 @@ void main() {
       expect(added.disposed, isTrue);
     });
   });
+
+  group('edge cases', () {
+    test('removeQuery on an unknown key emits nothing', () async {
+      final evicted = <List<dynamic>>[];
+      final client = QoraClient(
+        config: QoraClientConfig(onCacheEvict: evicted.add),
+      );
+      addTearDown(client.dispose);
+      final events = <String>[];
+      final sub = client.debugCacheEvents.map(_describe).listen(events.add);
+      addTearDown(sub.cancel);
+
+      client.removeQuery(['nope']);
+      await pumpEventQueue();
+
+      expect(events, isEmpty);
+      // The user callback keeps firing as before.
+      expect(evicted, [
+        ['nope'],
+      ]);
+    });
+
+    test('an infinite gcAt follows the armed timer', () async {
+      final client = QoraClient(
+        config: const QoraClientConfig(
+          defaultOptions: QoraOptions(gcTime: Duration(milliseconds: 300)),
+        ),
+      );
+      addTearDown(client.dispose);
+      final watch = client.watchInfiniteState<int, int>(['inf']).listen((_) {});
+      await pumpEventQueue();
+      await watch.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      // Touches lastAccessedAt without moving the timer.
+      client.updateInfiniteQueryState<int, int>(
+        ['inf'],
+        const InfiniteInitial(),
+      );
+
+      final gcAt = client.debugQuerySnapshot(['inf'], infinite: true)!.gcAt!;
+
+      expect(
+        gcAt.difference(DateTime.now()),
+        lessThan(const Duration(milliseconds: 200)),
+      );
+    });
+
+    test('an infinite entry never watched has no gcAt', () {
+      client.updateInfiniteQueryState<int, int>(
+        ['inf'],
+        const InfiniteInitial(),
+      );
+
+      expect(client.debugQuerySnapshot(['inf'], infinite: true)!.gcAt, isNull);
+    });
+
+    test('a GC timer from before clearCache spares the new entry', () async {
+      final client = QoraClient(
+        config: const QoraClientConfig(
+          defaultOptions: QoraOptions(gcTime: Duration(milliseconds: 30)),
+        ),
+      );
+      addTearDown(client.dispose);
+      final first = client.watchInfiniteState<int, int>(['i']).listen((_) {});
+      addTearDown(first.cancel);
+      await pumpEventQueue();
+      client.clearCache();
+      await pumpEventQueue();
+      final second = client.watchInfiniteState<int, int>(['i']).listen((_) {});
+      addTearDown(second.cancel);
+      await pumpEventQueue();
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(client.debugQuerySnapshot(['i'], infinite: true), isNotNull);
+    });
+
+    test('adding the constructor tracker again changes nothing', () async {
+      final calls = <String>[];
+      final base = _NamedTracker(calls, 'base');
+      final client = QoraClient(tracker: base)..addTracker(base);
+
+      await client.fetchQuery<int>(key: ['a'], fetcher: () async => 1);
+      client.dispose();
+
+      expect(calls, ['base fetching', 'base fetched']);
+      expect(client.removeTracker(base), isFalse);
+    });
+  });
 }

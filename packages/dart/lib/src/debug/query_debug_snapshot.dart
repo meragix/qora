@@ -73,7 +73,8 @@ final class QueryDebugSnapshot {
   final Duration gcTime;
 
   /// The earliest time the entry may be garbage collected. `null` while the
-  /// query has observers. A fetch still running at that time delays the
+  /// query has observers, and for an infinite query never observed, which
+  /// is not collected. A fetch still running at that time delays the
   /// collection until it settles.
   final DateTime? gcAt;
 
