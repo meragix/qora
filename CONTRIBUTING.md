@@ -18,7 +18,7 @@ Qora is a Melos monorepo. Each package has a clear boundary:
 | `packages/devtools/shared` | Pure Dart | Protocol DTOs: events, commands, codecs, models |
 | `packages/devtools/extension` | Pure Dart | VM Service bridge: `VmTracker`, lazy payload, extension registration |
 | `packages/devtools/ui` | Flutter Web | DevTools panel UI: Queries, Mutations, Inspector, Network, Performance, Graph |
-| `packages/devtools/overlay` | Flutter | In-app overlay: `QoraInspector`, `OverlayTracker`, panel UI |
+| `packages/devtools/overlay` | Flutter | In-app overlay: `QoraDevtoolsOverlay`, panel UI |
 
 ---
 
