@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/fab_badge.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_shadows.dart';
@@ -7,11 +8,14 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 /// Floating action button that opens the Qora DevTools overlay panel.
 ///
 /// Positioned in the bottom-right corner of the screen. Shows a [FabBadge]
-/// with the active query count when queries are loading.
+/// with the number of fetches running.
 class QoraFab extends StatelessWidget {
   final VoidCallback onTap;
 
-  const QoraFab({super.key, required this.onTap});
+  /// The client whose running fetches the badge counts.
+  final QoraClient? client;
+
+  const QoraFab({super.key, required this.onTap, this.client});
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +49,7 @@ class QoraFab extends StatelessWidget {
                   ),
                 ),
               ),
-              const FabBadge(),
+              FabBadge(client: client),
             ],
           ),
         ),

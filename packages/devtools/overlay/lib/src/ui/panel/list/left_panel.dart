@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/mutations/mutations_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_tab.dart';
@@ -8,7 +9,7 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 class LeftPanel extends StatefulWidget {
-  final void Function(QueryEvent) onQueryTap;
+  final void Function(QueryView) onQueryTap;
   final void Function(MutationEvent) onMutationTap;
   final void Function(QueuedMutation) onQueueEntryTap;
 

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/data/overlay_tracker.dart';
+import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 class TimelineNotifier extends ChangeNotifier {
-  final OverlayTracker _tracker;
+  final TimelineRecorder _tracker;
   late final StreamSubscription<TimelineEvent> _sub;
 
   final _events = <TimelineEvent>[];

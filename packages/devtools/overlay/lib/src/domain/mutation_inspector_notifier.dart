@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/data/overlay_tracker.dart';
+import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_detail.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
@@ -15,7 +15,7 @@ import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 /// arrives (e.g. retry settled), keeping the inspector in sync without
 /// requiring the user to re-tap.
 class MutationInspectorNotifier extends ChangeNotifier {
-  final OverlayTracker _tracker;
+  final TimelineRecorder _tracker;
   late final StreamSubscription<MutationEvent> _sub;
 
   MutationEvent? _selected;
