@@ -47,6 +47,21 @@ void main() {
     expect(stateOf(['n']), before);
   });
 
+  test('keeps a pending revalidation from markStale', () async {
+    await client.fetchQuery<int>(
+      key: ['n'],
+      fetcher: () async => 1,
+      options: const QoraOptions(staleTime: Duration(minutes: 5)),
+    );
+    client.markStale(['n']);
+    final before = stateOf(['n']);
+
+    client.debugSetQueryState(['n'], Failure<Object?>(error: 'boom'));
+    client.debugSetQueryState(['n'], before);
+
+    expect(client.debugQuerySnapshot(['n'])!.isStale, isTrue);
+  });
+
   test('data of another type throws and leaves the state alone', () {
     client.setQueryData<int>(['n'], 1);
     final before = stateOf(['n']);
