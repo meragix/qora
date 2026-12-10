@@ -64,7 +64,7 @@ class _MutationInspectorState extends State<MutationInspector>
             padding: 12.edgeInsetsH,
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DETAILS')],
+            tabs: const [Tab(text: 'Overview'), Tab(text: 'Details')],
             labelStyle: theme.text.tab,
           ),
         ),
@@ -81,7 +81,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // MUTATION KEY
                   if (detail.key != null && detail.key!.isNotEmpty)
                     InspectorSection(
-                      label: 'MUTATION KEY',
+                      label: 'Mutation key',
                       child: Container(
                         padding: [8, 10].edgeInsetsVH,
                         decoration: BoxDecoration(
@@ -96,13 +96,13 @@ class _MutationInspectorState extends State<MutationInspector>
                     ),
                   // STATUS
                   InspectorSection(
-                    label: 'STATUS',
+                    label: 'Status',
                     child: StatusBadge(status: detail.status),
                   ),
 
                   // METADATA
                   InspectorSection(
-                    label: 'METADATA',
+                    label: 'Metadata',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -112,7 +112,8 @@ class _MutationInspectorState extends State<MutationInspector>
                           InspectorMetaRow(
                               'Updated At', detail.updatedAt!.fmtDateTime()),
                         if (detail.elapsedMs != null)
-                          InspectorMetaRow('Duration', '${detail.elapsedMs}ms'),
+                          InspectorMetaRow(
+                              'Duration:', '${detail.elapsedMs}ms'),
                       ],
                     ),
                   ),
@@ -125,7 +126,7 @@ class _MutationInspectorState extends State<MutationInspector>
                 children: [
                   // VARIABLES
                   InspectorSection(
-                    label: 'VARIABLES',
+                    label: 'Variables',
                     child: JsonViewer(
                       key: ValueKey('${detail.id}_vars'),
                       data: detail.variables,
@@ -135,7 +136,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // DATA: server response on success
                   if (detail.data != null)
                     InspectorSection(
-                      label: 'DATA',
+                      label: 'Data',
                       child: JsonViewer(
                         key: ValueKey('${detail.id}_data'),
                         data: detail.data,
@@ -145,7 +146,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // ERROR: on failure
                   if (detail.error != null)
                     InspectorSection(
-                      label: 'ERROR',
+                      label: 'Error',
                       child: JsonViewer(
                         key: ValueKey('${detail.id}_error'),
                         data: detail.error,

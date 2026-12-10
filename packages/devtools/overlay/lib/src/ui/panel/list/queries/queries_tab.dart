@@ -36,7 +36,10 @@ class _QueriesTabState extends State<QueriesTab> {
     final selectedId = controller.selectedId;
 
     if (queries.isEmpty) {
-      return const EmptyState(message: 'No queries yet');
+      return const EmptyState(
+        message: 'No queries in the cache. Queries appear here when a widget '
+            'or fetchQuery creates them.',
+      );
     }
 
     final filtered = _search.isEmpty

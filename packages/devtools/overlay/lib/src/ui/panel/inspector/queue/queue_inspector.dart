@@ -36,13 +36,13 @@ class QueueInspector extends StatelessWidget {
       padding: 12.edgeInsetsA,
       children: [
         InspectorSection(
-          label: 'MUTATION KEY',
+          label: 'Mutation key',
           child: Text(entry.key, style: theme.text.code),
         ),
         InspectorSection(
-          label: 'STATUS',
+          label: 'Status',
           child: Text(
-            entry.status.name.toUpperCase(),
+            entry.status.name,
             style: theme.text.code.copyWith(
               color: queueStatusColor(entry.status, theme.colors),
               fontWeight: FontWeight.w700,
@@ -50,27 +50,27 @@ class QueueInspector extends StatelessWidget {
           ),
         ),
         InspectorSection(
-          label: 'METADATA',
+          label: 'Metadata',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InspectorMetaRow('Mutation Id:', entry.mutationId),
+              InspectorMetaRow('Mutation ID:', entry.mutationId),
               InspectorMetaRow('Scope:', entry.scope ?? 'none (global lane)'),
-              InspectorMetaRow('Enqueued At:', entry.enqueuedAt.fmtDateTime()),
+              InspectorMetaRow('Enqueued at:', entry.enqueuedAt.fmtDateTime()),
               InspectorMetaRow('Attempts:', '${entry.attempts}'),
             ],
           ),
         ),
         if (error != null)
           InspectorSection(
-            label: 'LAST ERROR',
+            label: 'Last error',
             child: SelectableText(
               '$error',
               style: theme.text.code.copyWith(color: theme.colors.danger),
             ),
           ),
         InspectorSection(
-          label: 'VARIABLES',
+          label: 'Variables',
           showDivider: false,
           child: JsonViewer(
             key: ValueKey('${entry.mutationId}_vars'),

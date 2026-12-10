@@ -65,20 +65,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('tabs are in sentence case and count their rows', (tester) async {
+    await openPanel(tester);
+    expect(find.text('Qora'), findsOneWidget);
+    expect(find.text('Queries (0)'), findsOneWidget);
+    expect(find.text('Mutations (0)'), findsOneWidget);
+    expect(find.text('Queue (0)'), findsOneWidget);
+
+    client.setQueryData<int>(['todos'], 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Queries (1)'), findsOneWidget);
+
+    await queueRefusedTodo(tester);
+    expect(find.text('Queue (1)'), findsOneWidget);
+  });
+
   testWidgets('the Queue tab lists a failed call with its error',
       (tester) async {
     await openPanel(tester);
     await queueRefusedTodo(tester);
 
-    await tester.tap(find.text('QUEUE'));
+    await tester.tap(find.textContaining('Queue ('));
     await tester.pumpAndSettle();
     expect(find.text('todos.save'), findsOneWidget);
     expect(find.textContaining('failed'), findsOneWidget);
 
     await tester.tap(find.text('todos.save'));
     await tester.pumpAndSettle();
-    expect(find.text('QUEUE INSPECTOR'), findsOneWidget);
-    expect(find.text('LAST ERROR'), findsOneWidget);
+    expect(find.text('Queue inspector'), findsOneWidget);
+    expect(find.text('Last error'), findsOneWidget);
     expect(find.textContaining('refused by server'), findsWidgets);
     expect(find.textContaining('Buy milk'), findsOneWidget);
     expect(find.text(client.mutationQueue.entries.single.mutationId),
@@ -89,7 +104,7 @@ void main() {
       (tester) async {
     await openPanel(tester);
     await queueRefusedTodo(tester);
-    await tester.tap(find.text('QUEUE'));
+    await tester.tap(find.textContaining('Queue ('));
     await tester.pumpAndSettle();
     await tester.tap(find.text('todos.save'));
     await tester.pumpAndSettle();
@@ -146,7 +161,7 @@ void main() {
 
     await tester.tap(find.text('todo').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('DATA'));
+    await tester.tap(find.text('Data'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Buy milk'), findsOneWidget);
@@ -228,23 +243,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Invalidate'), findsOneWidget);
     expect(find.text('Refetch'), findsNothing);
-    expect(find.text('Is Invalidated:'), findsNothing);
+    expect(find.text('Is invalidated:'), findsNothing);
 
-    await tester.tap(find.text('MUTATIONS'));
+    await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('users').first);
     await tester.pumpAndSettle();
-    expect(find.text('ERROR'), findsOneWidget);
+    expect(find.text('error'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
 
     await tester.tap(find.textContaining('todos').first);
     await tester.pumpAndSettle();
     expect(find.text('Pause'), findsNothing);
     expect(find.text('Cancel'), findsNothing);
-    expect(find.text('Retry Count'), findsNothing);
+    expect(find.text('Retry count'), findsNothing);
 
-    expect(find.text('WIDGET TREE'), findsNothing);
-    expect(find.text('DATA DIFF'), findsNothing);
+    expect(find.text('Widget tree'), findsNothing);
+    expect(find.text('Data diff'), findsNothing);
     pending.complete();
     await tester.pumpAndSettle();
   });

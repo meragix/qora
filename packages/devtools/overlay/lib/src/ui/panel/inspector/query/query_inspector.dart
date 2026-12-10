@@ -61,7 +61,7 @@ class _QueryInspectorState extends State<QueryInspector>
             padding: 12.edgeInsetsH,
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DATA')],
+            tabs: const [Tab(text: 'Overview'), Tab(text: 'Data')],
             labelStyle: theme.text.tab,
           ),
         ),
@@ -115,7 +115,7 @@ class _Overview extends StatelessWidget {
       padding: 12.edgeInsetsA,
       children: [
         InspectorSection(
-          label: 'QUERY KEY',
+          label: 'Query key',
           child: Container(
             padding: [8, 10].edgeInsetsVH,
             decoration: BoxDecoration(
@@ -126,7 +126,7 @@ class _Overview extends StatelessWidget {
           ),
         ),
         InspectorSection(
-          label: 'ACTIONS',
+          label: 'Actions',
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -145,13 +145,13 @@ class _Overview extends StatelessWidget {
                   onTap: controller.remove,
                 ),
                 InspectorActionButton(
-                  label: 'Mark Stale',
+                  label: 'Mark stale',
                   icon: LucideIcons.clockArrowDown,
                   accentColor: colors.statusStale,
                   onTap: controller.markStale,
                 ),
                 InspectorActionButton(
-                  label: 'Simulate Error',
+                  label: 'Simulate error',
                   icon: LucideIcons.circleX,
                   accentColor: colors.warning,
                   onTap: controller.simulateError,
@@ -161,7 +161,7 @@ class _Overview extends StatelessWidget {
           ),
         ),
         InspectorSection(
-          label: 'STATUS',
+          label: 'Status',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -172,11 +172,11 @@ class _Overview extends StatelessWidget {
               ),
               InspectorMetaRow(
                   'State:', '${s.state.runtimeType}'.split('<').first),
-              InspectorMetaRow('Fetch Status:', s.fetchStatus.name),
+              InspectorMetaRow('Fetch status:', s.fetchStatus.name),
               InspectorMetaRow('Observers:', '${s.observerCount}'),
               if (!s.isInfinite)
                 InspectorMetaRow(
-                  'Is Stale:',
+                  'Stale:',
                   '${s.isStale}',
                   valueColor:
                       s.isStale ? colors.statusStale : colors.textDisabled,
@@ -192,25 +192,25 @@ class _Overview extends StatelessWidget {
           ),
         ),
         InspectorSection(
-          label: 'METADATA',
+          label: 'Metadata',
           showDivider: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InspectorMetaRow('Created At:', s.createdAt.fmtDateTime()),
+              InspectorMetaRow('Created at:', s.createdAt.fmtDateTime()),
               if (dataUpdatedAt != null)
                 InspectorMetaRow(
                     'Data Updated At:', dataUpdatedAt.fmtDateTime()),
               if (staleAt != null)
-                InspectorMetaRow('Stale At:', staleAt.fmtDateTime()),
+                InspectorMetaRow('Stale at:', staleAt.fmtDateTime()),
               InspectorMetaRow('GC Time:', _duration(s.gcTime)),
               if (s.gcAt != null)
                 InspectorMetaRow('GC At:', s.gcAt!.fmtDateTime()),
               if (s.options != null) ...[
                 InspectorMetaRow(
                     'Stale Time:', _duration(s.options!.staleTime)),
-                InspectorMetaRow('Retry Count:', '${s.options!.retryCount}'),
-                InspectorMetaRow('Network Mode:', s.options!.networkMode.name),
+                InspectorMetaRow('Retry count:', '${s.options!.retryCount}'),
+                InspectorMetaRow('Network mode:', s.options!.networkMode.name),
               ],
             ],
           ),

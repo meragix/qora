@@ -57,9 +57,9 @@ class _InspectorHeader extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(
         switch (kind) {
-          InspectorKind.query => 'INSPECTOR',
-          InspectorKind.mutation => 'MUTATION INSPECTOR',
-          InspectorKind.queue => 'QUEUE INSPECTOR',
+          InspectorKind.query => 'Query inspector',
+          InspectorKind.mutation => 'Mutation inspector',
+          InspectorKind.queue => 'Queue inspector',
         },
         key: ValueKey(kind),
         style: theme.text.tab.copyWith(letterSpacing: 0.6),

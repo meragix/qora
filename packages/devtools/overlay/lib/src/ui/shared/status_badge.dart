@@ -37,7 +37,7 @@ class StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        status.toUpperCase(),
+        status,
         style: TextStyle(
           color: fg,
           fontSize: 10,

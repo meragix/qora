@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
 
 - A light theme that follows the platform brightness.
 
+### Changed
+
+- Labels in sentence case; tabs show their row count.
+
 ### Removed
 
 - `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.

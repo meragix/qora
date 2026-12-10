@@ -66,7 +66,7 @@ class _PanelBodyState extends State<PanelBody> {
             height: DevtoolsSpacing.tabHeight,
             child: TabBar(
               indicatorSize: TabBarIndicatorSize.tab,
-              tabs: const [Tab(text: 'TIMELINE')],
+              tabs: const [Tab(text: 'Timeline')],
               labelStyle: DevtoolsTheme.of(context).text.tab,
             ),
           ),

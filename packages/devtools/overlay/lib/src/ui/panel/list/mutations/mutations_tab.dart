@@ -45,7 +45,9 @@ class _MutationsTabState extends State<MutationsTab> {
         context.watchPanel<MutationInspectorNotifier>().selected?.id;
 
     if (mutations.isEmpty) {
-      return const EmptyState(message: 'No mutations yet');
+      return const EmptyState(
+        message: 'No mutations yet. They appear here when a mutation runs.',
+      );
     }
 
     return Column(

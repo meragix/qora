@@ -40,7 +40,7 @@ class PanelHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'Qora Devtools',
+            'Qora',
             style: theme.text.sectionTitle,
           ),
           const SizedBox(width: 8),
@@ -53,7 +53,7 @@ class PanelHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                '$activeCount fetching',
+                'Fetching $activeCount',
                 style:
                     theme.text.smallMuted.copyWith(fontWeight: FontWeight.w500),
               ),
