@@ -11,6 +11,7 @@ import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
+import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// The Qora DevTools overlay: a floating button over [child] that opens a
@@ -83,6 +84,9 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   late TimelineRecorder _recorder;
   late bool _panelOpen = widget.initialIsOpen;
 
+  // Outlives the panel so it reopens where and as large as it was left.
+  final _shell = ShellSettings();
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +115,7 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   @override
   void dispose() {
     _detach(widget.client);
+    _shell.dispose();
     super.dispose();
   }
 
@@ -129,6 +134,7 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
                 client: widget.client,
                 recorder: _recorder,
                 child: QoraPanel(
+                  settings: _shell,
                   onClose: () => setState(() => _panelOpen = false),
                 ),
               ),
@@ -137,6 +143,7 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
             DevtoolsTheme.platform(
               child: QoraFab(
                 client: widget.client,
+                settings: _shell,
                 onTap: () => setState(() => _panelOpen = true),
               ),
             ),

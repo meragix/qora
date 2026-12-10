@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - A light theme that follows the platform brightness.
+- Phone sheet with snap points; docked, resizable panel on large screens.
+- Draggable launcher; the panel respects safe areas and the keyboard.
 
 ### Changed
 
