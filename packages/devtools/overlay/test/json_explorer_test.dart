@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 
 void main() {
@@ -197,6 +198,65 @@ void main() {
     await tester.pump();
     expect(edits.last.$1, ['done']);
     expect(edits.last.$2, true);
+  });
+
+  testWidgets('the editor takes focus: Escape closes it without a click',
+      (tester) async {
+    await tester.pumpWidget(host(JsonExplorer(
+      data: const {'n': 1, 'done': false},
+      onEdit: (_, __) => null,
+    )));
+    for (final line in ['n: 1', 'done: false']) {
+      await tester.tap(row(line));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Edit value'));
+      await tester.pump();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byTooltip('Edit value'), findsOneWidget, reason: line);
+    }
+  });
+
+  testWidgets('tapping the current bool writes nothing', (tester) async {
+    var edits = 0;
+    await tester.pumpWidget(host(JsonExplorer(
+      data: const {'done': false},
+      onEdit: (_, __) {
+        edits++;
+        return null;
+      },
+    )));
+    await tester.tap(row('done: false'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'false'));
+    await tester.pump();
+    expect(edits, 0);
+    expect(find.widgetWithText(ChoiceChip, 'false'), findsNothing);
+  });
+
+  testWidgets('a notice alone can be dismissed', (tester) async {
+    final controller = JsonExplorerController();
+    addTearDown(controller.dispose);
+    Widget explorer(Object data) => host(JsonExplorer(
+          data: data,
+          controller: controller,
+          onEdit: (_, __) => null,
+        ));
+    await tester.pumpWidget(explorer(const {'a': 1}));
+    await tester.tap(row('a: 1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pump();
+
+    await tester.pumpWidget(explorer(const {'b': 1}));
+    expect(row('removed while you edited'), findsOneWidget);
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pump();
+    expect(row('removed while you edited'), findsNothing);
   });
 
   testWidgets('a refused edit keeps the draft and says why', (tester) async {

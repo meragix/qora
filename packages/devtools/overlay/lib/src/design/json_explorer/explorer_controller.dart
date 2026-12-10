@@ -27,6 +27,7 @@ class JsonExplorerController extends ChangeNotifier {
 
   String? _selectedId;
   List<Object>? _selectedPath;
+  ({List<Object> path, int start})? _selectedChunk;
 
   bool _editing = false;
   Object? _editOriginal;
@@ -54,11 +55,27 @@ class JsonExplorerController extends ChangeNotifier {
   /// An edit stays open while the value it started from is unchanged, so a
   /// refetch that touches another field does not throw away the draft. When
   /// that value changed or disappeared, the edit closes with a [notice].
-  void attach(Object? root) {
+  ///
+  /// [owner] identifies the explorer showing the value, so that a [detach]
+  /// from an explorer being disposed cannot wipe what a newer one attached.
+  void attach(Object? root, {Object? owner}) {
+    _owner = owner;
     if (identical(root, _root)) return;
     _root = root;
     _revision++;
     if (_query.isNotEmpty) _runSearch(keepIndex: true);
+    final chunk = _selectedChunk;
+    if (chunk != null) {
+      // A range past the end of a list that shrank no longer exists.
+      final container = jsonValueAt(root, chunk.path).value;
+      final count = switch (container) {
+        final List<Object?> l => l.length,
+        final Map<Object?, Object?> m => m.length,
+        _ => 0,
+      };
+      if (count <= jsonChunkSize || chunk.start >= count) _clearSelection();
+      return;
+    }
     final path = _selectedPath;
     if (path == null) return;
     final at = jsonValueAt(root, path);
@@ -79,12 +96,17 @@ class JsonExplorerController extends ChangeNotifier {
   /// Drops the value and the search results while no explorer shows them,
   /// so a controller kept per query does not hold a converted tree. The
   /// next [attach] rebuilds them; the search text, selection and draft stay.
-  void detach() {
+  void detach(Object? owner) {
+    if (!identical(owner, _owner)) return;
+    _owner = null;
     _root = null;
+    _revision++;
     _matches = const [];
     _matchSet = const {};
     _searchOpen = const {};
   }
+
+  Object? _owner;
 
   /// Whether the branch or chunk [id], at [depth], shows its children.
   ///
@@ -165,7 +187,9 @@ class JsonExplorerController extends ChangeNotifier {
   void previousMatch() => _stepMatch(-1);
 
   void _stepMatch(int step) {
-    if (_matches.isEmpty) return;
+    // While editing, the selection is pinned: moving the counter alone
+    // would make the two disagree.
+    if (_matches.isEmpty || _editing) return;
     _matchIndex = (_matchIndex + step) % _matches.length;
     _selectMatch();
     notifyListeners();
@@ -180,9 +204,13 @@ class JsonExplorerController extends ChangeNotifier {
       _matchIndex = -1;
       return;
     }
-    if (!keepIndex || _matchIndex < 0 || _matchIndex >= _matches.length) {
+    if (!keepIndex) {
       _matchIndex = 0;
       _selectMatch();
+    } else if (_matchIndex < 0 || _matchIndex >= _matches.length) {
+      // New data: keep the selection and what the user closed; only the
+      // counter moves back in range.
+      _matchIndex = 0;
     }
   }
 
@@ -194,6 +222,7 @@ class JsonExplorerController extends ChangeNotifier {
     _searchOpen = {..._searchOpen, ...match.ancestors};
     _selectedId = match.id;
     _selectedPath = match.path;
+    _selectedChunk = null;
   }
 
   // ── Selection ──────────────────────────────────────────────────────────────
@@ -211,7 +240,14 @@ class JsonExplorerController extends ChangeNotifier {
     if (_editing) return;
     if (_selectedId == row.id) return;
     _selectedId = row.id;
-    _selectedPath = row.kind == JsonRowKind.chunk ? null : row.path;
+    final isChunk = row.kind == JsonRowKind.chunk;
+    _selectedPath = isChunk ? null : row.path;
+    _selectedChunk = isChunk
+        ? (
+            path: row.path,
+            start: int.parse(row.id.substring(row.id.lastIndexOf('/#') + 2))
+          )
+        : null;
     _notice = null;
     notifyListeners();
   }
@@ -227,6 +263,7 @@ class JsonExplorerController extends ChangeNotifier {
   void _clearSelection() {
     _selectedId = null;
     _selectedPath = null;
+    _selectedChunk = null;
     _stopEditing();
   }
 

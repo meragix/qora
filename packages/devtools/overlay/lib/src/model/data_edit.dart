@@ -1,3 +1,50 @@
+/// Why the overlay cannot edit a value.
+enum JsonEditLimit {
+  /// A model or another non-JSON object: an edit would replace it with a
+  /// map.
+  typed,
+
+  /// More nodes than the explorer converts: past that it shows a `…`
+  /// marker, and an edit there would overwrite data it does not show.
+  tooLarge,
+
+  /// Nested deeper than the explorer shows, for the same reason.
+  tooDeep,
+}
+
+/// Why [value] cannot be edited, or `null` when it is JSON data the
+/// overlay may edit.
+JsonEditLimit? jsonEditLimit(
+  Object? value, {
+  int budget = 20000,
+  int maxDepth = 64,
+}) {
+  var left = budget;
+  JsonEditLimit? limit;
+  bool visit(Object? v, int depth) {
+    if (--left < 0) {
+      limit ??= JsonEditLimit.tooLarge;
+      return false;
+    }
+    if (depth > maxDepth) {
+      limit ??= JsonEditLimit.tooDeep;
+      return false;
+    }
+    final ok = switch (v) {
+      null || bool() || num() || String() => true,
+      final List<Object?> list => list.every((e) => visit(e, depth + 1)),
+      final Map<Object?, Object?> map =>
+        map.entries.every((e) => e.key is String && visit(e.value, depth + 1)),
+      _ => false,
+    };
+    if (!ok) limit ??= JsonEditLimit.typed;
+    return ok;
+  }
+
+  visit(value, 0);
+  return limit;
+}
+
 /// Whether [value] is JSON data the overlay may edit: `null`, a bool, a
 /// number, a string, or maps with string keys and lists of those, nested.
 ///
@@ -5,21 +52,8 @@
 /// walk stops after [budget] nodes or below [maxDepth] levels and answers
 /// false, matching what the explorer shows: past those limits it shows a
 /// `…` marker, and editing that would overwrite the hidden data.
-bool isJsonNative(Object? value, {int budget = 20000, int maxDepth = 64}) {
-  var left = budget;
-  bool visit(Object? v, int depth) {
-    if (--left < 0 || depth > maxDepth) return false;
-    return switch (v) {
-      null || bool() || num() || String() => true,
-      final List<Object?> list => list.every((e) => visit(e, depth + 1)),
-      final Map<Object?, Object?> map =>
-        map.entries.every((e) => e.key is String && visit(e.value, depth + 1)),
-      _ => false,
-    };
-  }
-
-  return visit(value, 0);
-}
+bool isJsonNative(Object? value, {int budget = 20000, int maxDepth = 64}) =>
+    jsonEditLimit(value, budget: budget, maxDepth: maxDepth) == null;
 
 /// A copy of [root] with the value at [path] replaced by [value].
 ///

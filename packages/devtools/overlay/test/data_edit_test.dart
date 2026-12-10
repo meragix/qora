@@ -9,6 +9,22 @@ class _Todo {
 }
 
 void main() {
+  group('jsonEditLimit', () {
+    test('tells a typed model from large or deep JSON', () {
+      expect(jsonEditLimit({'a': 1}), isNull);
+      expect(jsonEditLimit(const _Todo()), JsonEditLimit.typed);
+      final large = [
+        for (var i = 0; i < 5000; i++) {'a': 1, 'b': 2, 'c': 3, 'd': 4},
+      ];
+      expect(jsonEditLimit(large), JsonEditLimit.tooLarge);
+      Object? deep = 1;
+      for (var i = 0; i < 70; i++) {
+        deep = {'k': deep};
+      }
+      expect(jsonEditLimit(deep), JsonEditLimit.tooDeep);
+    });
+  });
+
   group('isJsonNative', () {
     test('refuses data deeper than the viewer shows', () {
       Object? deep = 1;

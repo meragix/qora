@@ -221,6 +221,58 @@ void main() {
       expect(c.notice, isNull);
     });
 
+    test('a detach from an older explorer keeps a newer attach', () {
+      final c = JsonExplorerController();
+      final root = {'a': 1};
+      c.attach(root, owner: 'old');
+      c.attach(root, owner: 'new');
+
+      c.detach('old');
+      expect(c.root, same(root));
+      c.detach('new');
+      expect(c.root, isNull);
+    });
+
+    test('new data with fewer matches keeps what the user closed and picked',
+        () {
+      final c = JsonExplorerController()
+        ..attach({
+          'user': {'name': 'Ada'},
+          'team': {'lead': 'Ada'},
+        });
+      c.search('ada');
+      c.nextMatch(); // index 1: team.lead
+      final user = flattenJson(c.root, isOpen: c.isOpen).first;
+      c.toggle(user);
+      final team = flattenJson(c.root, isOpen: c.isOpen)
+          .firstWhere((r) => r.label == 'team');
+      c.select(team);
+
+      c.attach({
+        'user': {'name': 'Ada'},
+        'team': {'lead': 'Bob'},
+      });
+      expect(c.isOpen(user.id, 0), isFalse);
+      expect(c.selectedPath, ['team']);
+    });
+
+    test('a selected range clears when the list shrinks below it', () {
+      final c = JsonExplorerController()
+        ..attach([for (var i = 0; i < 250; i++) i]);
+      c.select(flattenJson(c.root, isOpen: c.isOpen).last); // [200 … 249]
+
+      c.attach([for (var i = 0; i < 50; i++) i]);
+      expect(c.selectedId, isNull);
+    });
+
+    test('stepping matches while editing does nothing', () {
+      final c = JsonExplorerController()..attach({'a': 'x', 'b': 'x'});
+      c.search('x');
+      c.startEditing('x');
+      c.nextMatch();
+      expect(c.matchIndex, 0);
+    });
+
     test('collapse all closes branches open by default', () {
       final c = JsonExplorerController(autoExpandDepth: 5)
         ..attach({

@@ -96,6 +96,11 @@ class _JsonExplorerState extends State<JsonExplorer> {
   late final TextEditingController _searchText;
   String? _shownSelection;
   String? _copied;
+  bool _wasEditing = false;
+
+  // Set by build: Cmd or Ctrl+F only applies when the search field is on
+  // screen.
+  bool _toolbarBuilt = false;
 
   JsonExplorerController get _controller =>
       widget.controller ??
@@ -105,23 +110,28 @@ class _JsonExplorerState extends State<JsonExplorer> {
   @override
   void initState() {
     super.initState();
-    _controller.attach(_convert(widget.data));
+    _controller.attach(_convert(widget.data), owner: this);
     _controller.addListener(_onChange);
     _searchText = TextEditingController(text: _controller.query);
     _shownSelection = _controller.selectedId;
+    _wasEditing = _controller.editing;
   }
 
   @override
   void didUpdateWidget(JsonExplorer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller)) {
-      (oldWidget.controller ?? _ownController)?.removeListener(_onChange);
+      final old = oldWidget.controller ?? _ownController;
+      old?.removeListener(_onChange);
+      if (old != null && identical(old, oldWidget.controller)) {
+        old.detach(this);
+      }
       _controller.addListener(_onChange);
       _searchText.text = _controller.query;
     }
     if (!identical(oldWidget.data, widget.data) ||
         !identical(oldWidget.controller, widget.controller)) {
-      _controller.attach(_convert(widget.data));
+      _controller.attach(_convert(widget.data), owner: this);
     }
   }
 
@@ -130,7 +140,7 @@ class _JsonExplorerState extends State<JsonExplorer> {
     _controller.removeListener(_onChange);
     // A controller kept by the parent outlives this widget: let it drop the
     // converted tree until the next explorer attaches.
-    widget.controller?.detach();
+    widget.controller?.detach(this);
     _ownController?.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -147,6 +157,11 @@ class _JsonExplorerState extends State<JsonExplorer> {
   void _onChange() {
     if (!mounted) return;
     setState(() {});
+    // Back to the tree after a save or a cancel, so the keyboard keeps
+    // working without a click.
+    final editing = _controller.editing;
+    if (_wasEditing && !editing) _focus.requestFocus();
+    _wasEditing = editing;
     final selected = _controller.selectedId;
     if (selected != _shownSelection) {
       _shownSelection = selected;
@@ -202,12 +217,6 @@ class _JsonExplorerState extends State<JsonExplorer> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final meta = HardwareKeyboard.instance.isMetaPressed ||
-        HardwareKeyboard.instance.isControlPressed;
-    if (meta && key == LogicalKeyboardKey.keyF && widget.showToolbar) {
-      _searchFocus.requestFocus();
-      return KeyEventResult.handled;
-    }
     if (_controller.editing) return KeyEventResult.ignored;
     final rows = _rows();
     if (rows.isEmpty) return KeyEventResult.ignored;
@@ -305,6 +314,7 @@ class _JsonExplorerState extends State<JsonExplorer> {
     Widget layout(double? maxHeight) {
       // Below this height the toolbar would leave no room for the tree.
       final toolbar = widget.showToolbar && (maxHeight ?? 96) >= 96;
+      _toolbarBuilt = toolbar;
       final room = maxHeight == null
           ? null
           : math.max(0.0, maxHeight - (toolbar ? _toolbarHeight : 0) - 8);
@@ -321,7 +331,8 @@ class _JsonExplorerState extends State<JsonExplorer> {
               copiedAll: _copied == 'all',
             ),
           if (widget.virtualized) Expanded(child: keyedTree) else keyedTree,
-          if (showDetail)
+          // Under 24 px of room the bar would be a sliver: skip it.
+          if (showDetail && (room == null || room >= 24))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               // On a short sheet the bar scrolls instead of pushing the
@@ -337,11 +348,24 @@ class _JsonExplorerState extends State<JsonExplorer> {
       );
     }
 
-    return widget.virtualized
-        ? LayoutBuilder(
-            builder: (context, constraints) => layout(constraints.maxHeight),
-          )
-        : layout(null);
+    void focusSearch() {
+      if (_toolbarBuilt) _searchFocus.requestFocus();
+    }
+
+    // Above the whole explorer, so it works from the detail bar too; a text
+    // field's own Ctrl+F (forward one character on macOS) still wins there.
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            focusSearch,
+      },
+      child: widget.virtualized
+          ? LayoutBuilder(
+              builder: (context, constraints) => layout(constraints.maxHeight),
+            )
+          : layout(null),
+    );
   }
 }
 

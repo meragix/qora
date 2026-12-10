@@ -258,23 +258,35 @@ class _DataTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DevtoolsTheme.of(context);
     final data = query.snapshot.state.dataOrNull;
-    // A toJson option shows another shape than the cached data: an edit
-    // at a shown path could land on another key, so it is read only.
-    final shaped = query.snapshot.options?.toJson != null;
-    final editable = !query.snapshot.isInfinite &&
-        data != null &&
-        !shaped &&
-        isJsonNative(data);
+    final toJson = query.snapshot.options?.toJson;
+    // A toJson option that returns another object shows another shape than
+    // the cached data: an edit at a shown path could land on another key.
+    final shaped = _isShaped(data, toJson);
+    final limit = data == null || query.snapshot.isInfinite || shaped
+        ? null
+        : jsonEditLimit(data);
+    final editable =
+        !query.snapshot.isInfinite && data != null && !shaped && limit == null;
     final hint = editable
         ? 'Select a value to copy or edit it. Edits change the cache only, '
             'not the server.'
         : data == null || query.snapshot.isInfinite
             ? null
             : shaped
-                ? 'Read only: shown through the query\'s toJson option.'
-                : 'Read only: ${data.runtimeType} is not JSON data. Add a '
-                    'toJson to its QoraOptions to see its fields; maps, lists '
-                    'and primitives can be edited.';
+                ? "Read only: shown through the query's toJson option."
+                : switch (limit!) {
+                    JsonEditLimit.tooLarge =>
+                      'Read only: too large to edit safely (over 20,000 '
+                          'values).',
+                    JsonEditLimit.tooDeep =>
+                      'Read only: nested deeper than 64 levels.',
+                    JsonEditLimit.typed => _hasNoToJson(data, toJson)
+                        ? 'Read only: ${data.runtimeType} has no toJson(), '
+                            'so it shows as text. Add one, or a toJson '
+                            'option, to see its fields.'
+                        : 'Read only: ${data.runtimeType} is a typed model. '
+                            'Maps, lists and primitives can be edited.',
+                  };
 
     return Padding(
       padding: 12.edgeInsetsA,
@@ -448,3 +460,26 @@ String _duration(Duration d) {
   if (d.inMinutes < 120) return '${d.inMinutes}min';
   return '${d.inHours}h';
 }
+
+// Per data object, so these run once per value, not once per rebuild.
+final _shapedCache = Expando<bool>('shaped');
+final _textCache = Expando<bool>('shown as text');
+
+bool _isShaped(Object? data, Object? Function(Object?)? toJson) {
+  if (toJson == null || data == null) return false;
+  bool compute() {
+    try {
+      return !identical(toJson(data), data);
+    } catch (_) {
+      return false; // toInspectable falls back to the data itself.
+    }
+  }
+
+  if (data is num || data is String || data is bool) return compute();
+  return _shapedCache[data] ??= compute();
+}
+
+/// Whether [data] shows as its `toString()`: no toJson option and no
+/// `toJson()` method of its own.
+bool _hasNoToJson(Object data, Object? Function(Object?)? toJson) =>
+    _textCache[data] ??= toInspectable(data, toJson: toJson) is String;

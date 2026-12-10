@@ -193,12 +193,25 @@ class _EditorState extends State<_Editor> {
   late final TextEditingController _text =
       TextEditingController(text: widget.controller.draft);
 
+  // The tree holds focus when Edit is tapped, so autofocus would be
+  // ignored: ask for it once the editor is laid out.
+  final _focus = FocusNode(debugLabel: 'JsonExplorer editor');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
   bool get _multiline =>
       widget.original is String && (widget.original! as String).contains('\n');
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -243,7 +256,7 @@ class _EditorState extends State<_Editor> {
               widget.controller.stopEditing,
         },
         child: Focus(
-            autofocus: true,
+            focusNode: _focus,
             child: Row(
               children: [
                 for (final choice in [true, false])
@@ -271,7 +284,7 @@ class _EditorState extends State<_Editor> {
         },
         child: TextField(
           controller: _text,
-          autofocus: true,
+          focusNode: _focus,
           minLines: _multiline ? 2 : 1,
           maxLines: _multiline ? 6 : 1,
           // A text keyboard, not a number pad: a number can be replaced by

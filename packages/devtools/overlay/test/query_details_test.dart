@@ -157,6 +157,32 @@ void main() {
     expect(find.byTooltip('Edit value'), findsNothing);
   });
 
+  testWidgets('a toJson that returns the data itself keeps it editable',
+      (tester) async {
+    await mount(tester);
+    await tester.runAsync(
+      () => client.fetchQuery<Map<String, dynamic>>(
+        key: ['same'],
+        fetcher: () async => {'n': 1},
+        options: QoraOptions(toJson: (data) => data),
+      ),
+    );
+    await openOn(tester, 'same');
+    await select(tester, 'n: ');
+    expect(find.byTooltip('Edit value'), findsOneWidget);
+  });
+
+  testWidgets('large JSON is read only with the real reason', (tester) async {
+    client.setQueryData<List<dynamic>>([
+      'big'
+    ], [
+      for (var i = 0; i < 5000; i++) {'a': 1, 'b': 2, 'c': 3, 'd': 4},
+    ]);
+    await mount(tester);
+    await openOn(tester, 'big');
+    expect(inInspector(find.textContaining('too large')), findsOneWidget);
+  });
+
   testWidgets('a typed collection refuses edits and says why', (tester) async {
     client.setQueryData<Map<String, int>>(['counts'], {'a': 1});
     await mount(tester);
