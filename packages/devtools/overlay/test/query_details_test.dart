@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/node_detail.dart';
-import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/inspector/query/query_inspector.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
+import 'package:qora_devtools_overlay/src/shell/launcher/qora_fab.dart';
+import 'package:qora_devtools_overlay/src/features/queries/query_inspector.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_tab.dart';
+import 'package:qora_devtools_overlay/src/features/timeline/timeline_tab.dart';
 
 class _Todo {
   const _Todo();

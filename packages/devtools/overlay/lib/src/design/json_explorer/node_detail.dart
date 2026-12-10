@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 /// Values taller than this scroll inside the detail bar.
 const _maxValueHeight = 120.0;

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
-import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
+import 'package:qora_devtools_overlay/src/features/settings/devtools_settings.dart';
 
 QueryView _row(
   String key, {

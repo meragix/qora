@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/timeline/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 
 void main() {

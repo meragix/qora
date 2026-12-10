@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
-import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
 
 class _FakeConnectivity implements ConnectivityManager {
   final _controller = StreamController<NetworkStatus>.broadcast();

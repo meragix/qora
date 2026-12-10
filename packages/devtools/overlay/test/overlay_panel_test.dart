@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/inspector/queue/queue_inspector.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_inspector.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 class _Todo {
   const _Todo(this.title);

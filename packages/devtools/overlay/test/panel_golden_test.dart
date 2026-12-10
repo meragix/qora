@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
-import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
+import 'package:qora_devtools_overlay/src/shell/launcher/qora_fab.dart';
 
 void main() {
   late QoraClient client;

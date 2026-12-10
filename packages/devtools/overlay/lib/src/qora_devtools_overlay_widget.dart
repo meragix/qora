@@ -1,19 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
-import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutation_inspector_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/queue/mutation_queue_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/timeline/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
-import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
-import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/features/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
-import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
-import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
-import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/shell/launcher/qora_fab.dart';
+import 'package:qora_devtools_overlay/src/shell/qora_panel.dart';
+import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
+import 'package:qora_devtools_overlay/src/shell/shell_geometry.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 /// The Qora DevTools overlay: a floating button over [child] that opens a
 /// panel with the queries, mutations, queue and timeline of [client].
