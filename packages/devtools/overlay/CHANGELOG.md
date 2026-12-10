@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 - A light theme that follows the platform brightness.
 - Phone sheet with snap points; docked, resizable panel on large screens.
 - Draggable launcher; the panel respects safe areas and the keyboard.
+- Header status chips filter the Queries list; sort by status, update or key.
+- Settings menu: theme (system, light, dark) and hiding inactive queries.
 
 ### Changed
 

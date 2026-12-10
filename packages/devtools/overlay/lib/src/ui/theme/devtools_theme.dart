@@ -346,18 +346,37 @@ class DevtoolsThemeData {
   final Brightness brightness;
 }
 
+/// Which theme the overlay uses.
+enum ThemePreference {
+  /// Light when the device is in light mode, dark otherwise.
+  system,
+
+  /// Always light.
+  light,
+
+  /// Always dark.
+  dark,
+}
+
 /// Provides the overlay theme to the panel and the launcher.
 class DevtoolsTheme extends InheritedWidget {
   /// Provides [data] to [child].
   const DevtoolsTheme({super.key, required this.data, required super.child});
 
-  /// Follows the platform brightness: light when the device is in light
-  /// mode, dark otherwise.
-  static Widget platform({required Widget child}) => Builder(
+  /// The theme [preference] asks for; [ThemePreference.system] follows the
+  /// platform brightness.
+  static Widget resolve({
+    ThemePreference preference = ThemePreference.system,
+    required Widget child,
+  }) =>
+      Builder(
         builder: (context) => DevtoolsTheme(
-          data: DevtoolsThemeData.of(
-            MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.dark,
-          ),
+          data: DevtoolsThemeData.of(switch (preference) {
+            ThemePreference.light => Brightness.light,
+            ThemePreference.dark => Brightness.dark,
+            ThemePreference.system =>
+              MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.dark,
+          }),
           child: child,
         ),
       );

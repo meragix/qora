@@ -7,6 +7,7 @@ import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
 import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
@@ -86,6 +87,7 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
 
   // Outlives the panel so it reopens where and as large as it was left.
   final _shell = ShellSettings();
+  final _settings = DevtoolsSettings();
 
   @override
   void initState() {
@@ -116,6 +118,7 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   void dispose() {
     _detach(widget.client);
     _shell.dispose();
+    _settings.dispose();
     super.dispose();
   }
 
@@ -127,7 +130,8 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
         children: [
           widget.child,
           if (_panelOpen)
-            DevtoolsTheme.platform(
+            _Themed(
+              settings: _settings,
               child: _PanelScope(
                 // A new client rebuilds the panel state on it.
                 key: ValueKey((widget.client, _recorder)),
@@ -140,7 +144,8 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
               ),
             )
           else
-            DevtoolsTheme.platform(
+            _Themed(
+              settings: _settings,
               child: QoraFab(
                 client: widget.client,
                 settings: _shell,
@@ -151,6 +156,25 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
       ),
     );
   }
+}
+
+/// Provides [settings] below it and applies its theme preference.
+class _Themed extends StatelessWidget {
+  const _Themed({required this.settings, required this.child});
+
+  final DevtoolsSettings settings;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PanelScope<DevtoolsSettings>(
+        notifier: settings,
+        child: Builder(
+          builder: (context) => DevtoolsTheme.resolve(
+            preference: context.watchPanel<DevtoolsSettings>().theme,
+            child: child,
+          ),
+        ),
+      );
 }
 
 /// Creates the panel state when the panel opens and disposes it when it

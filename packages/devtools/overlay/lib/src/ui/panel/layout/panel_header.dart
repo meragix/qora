@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
@@ -30,7 +33,6 @@ class PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = context.watchPanel<QueriesController>().fetchingCount;
     final theme = DevtoolsTheme.of(context);
 
     return Container(
@@ -53,24 +55,17 @@ class PanelHeader extends StatelessWidget {
             'Qora',
             style: theme.text.sectionTitle,
           ),
-          const SizedBox(width: 8),
-          // Number of fetches running
-          if (activeCount > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colors.accent.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                'Fetching $activeCount',
-                style:
-                    theme.text.smallMuted.copyWith(fontWeight: FontWeight.w500),
-              ),
+          const SizedBox(width: 12),
+          // Scrolls on narrow panels instead of pushing the buttons out.
+          const Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: _StatusChips(),
             ),
-          const Spacer(),
+          ),
           if (dock case final dock?)
             _DockMenu(dock: dock, onChanged: onDockChanged),
+          const _SettingsMenu(),
           // Expand
           IconButton(
             tooltip: isExpanded ? 'Restore size' : 'Maximize',
@@ -129,6 +124,146 @@ class _DockMenu extends StatelessWidget {
       builder: (context, controller, _) => IconButton(
         tooltip: 'Dock position',
         icon: Icon(_dockIcon(dock), size: 16),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      ),
+    );
+  }
+}
+
+String _capitalize(String s) => '${s[0].toUpperCase()}${s.substring(1)}';
+
+/// One chip per status with its count; tapping one narrows the Queries list
+/// to the selected statuses.
+class _StatusChips extends StatelessWidget {
+  const _StatusChips();
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = context.watchPanel<QueriesController>().statusCounts;
+    final settings = context.watchPanel<DevtoolsSettings>();
+    return Row(
+      children: [
+        for (final status in QueryStatus.values)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _StatusChip(
+              status: status,
+              count: counts[status] ?? 0,
+              selected: settings.statuses.contains(status),
+              onTap: () => settings.toggleStatus(status),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({
+    required this.status,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final QueryStatus status;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
+    final color = queryStatusColor(status, theme.colors);
+    final label = '${_capitalize(status.name)} $count';
+    // Zero counts stay visible, dimmed, so the row does not jump.
+    return Opacity(
+      opacity: count == 0 && !selected ? 0.45 : 1,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: 'Filter by $label',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: selected ? color.withValues(alpha: .15) : null,
+              border: Border.all(
+                color: selected ? color : theme.colors.border,
+              ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration:
+                      BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.text.small.copyWith(
+                    color: selected
+                        ? theme.colors.textPrimary
+                        : theme.colors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Theme and list preferences.
+class _SettingsMenu extends StatelessWidget {
+  const _SettingsMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watchPanel<DevtoolsSettings>();
+    final theme = DevtoolsTheme.of(context);
+    Widget check(bool on) => Icon(
+          on ? LucideIcons.check : null,
+          size: 14,
+          color: theme.colors.accent,
+        );
+    return MenuAnchor(
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Text('Theme', style: theme.text.smallMuted),
+        ),
+        for (final pref in ThemePreference.values)
+          MenuItemButton(
+            leadingIcon: check(settings.theme == pref),
+            closeOnActivate: false,
+            onPressed: () => settings.theme = pref,
+            child: Text(_capitalize(pref.name), style: theme.text.body),
+          ),
+        const Divider(height: 1),
+        MenuItemButton(
+          leadingIcon: check(settings.hideInactive),
+          closeOnActivate: false,
+          onPressed: () => settings.hideInactive = !settings.hideInactive,
+          child: Text('Hide inactive queries', style: theme.text.body),
+        ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: 'Settings',
+        icon: const Icon(LucideIcons.settings, size: 16),
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
         padding: EdgeInsets.zero,
