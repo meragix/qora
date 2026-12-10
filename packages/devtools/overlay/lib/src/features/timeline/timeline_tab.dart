@@ -5,7 +5,8 @@ import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/timeline_event.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 typedef EventStyle = ({IconData icon, Color color});
 
@@ -308,7 +309,7 @@ class TimelineEventRow extends StatelessWidget {
                   Text(
                     event.key != null && event.key != ''
                         ? event.key!.fmtQueryKey()
-                        : event.mutationId.orDefault(),
+                        : event.mutationId ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

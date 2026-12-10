@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/queue_entry_view.dart';
 import 'package:qora_devtools_overlay/src/features/queue/queue_status_color.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
@@ -14,7 +14,7 @@ class QueueRow extends StatelessWidget {
     this.isSelected = false,
   });
 
-  final QueuedMutation entry;
+  final QueueEntryView entry;
   final VoidCallback onTap;
   final bool isSelected;
 

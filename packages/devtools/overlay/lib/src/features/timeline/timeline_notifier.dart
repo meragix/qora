@@ -3,7 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/timeline_event.dart';
 
 /// State of the Timeline tab: the recorded events, the filter and the pause.
 ///

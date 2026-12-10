@@ -2,24 +2,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
-import 'package:qora_devtools_overlay/src/features/timeline/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
-import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/design/components/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/features/queries/query_row.dart';
-import 'package:qora_devtools_overlay/src/features/timeline/timeline_tab.dart';
+import 'package:qora_devtools_overlay/src/features/timeline/query_history.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/components/empty_state.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/query_options_view.dart';
 import 'package:qora_devtools_overlay/src/design/responsive.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 /// Details of the selected query: a summary with the actions, then the
 /// Data, Options and History tabs (the tab is kept across selections).
@@ -121,8 +119,8 @@ class _QueryInspectorState extends State<QueryInspector>
                   controller: controller,
                   explorer: _explorerFor(controller, query.id),
                 ),
-                _OptionsTab(query: query, defaults: controller.client),
-                _HistoryTab(query: query),
+                _OptionsTab(query: query, defaults: controller.defaults),
+                QueryHistory(queryKey: query.id.key),
               ],
             ),
           ),
@@ -170,18 +168,17 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = query.snapshot;
     final theme = DevtoolsTheme.of(context);
     final colors = theme.colors;
-    final error = s.state.errorOrNull;
+    final error = query.error;
     final updatedAt = query.dataUpdatedAt;
-    final observers = s.observerCount;
+    final observers = query.observerCount;
     final editable = controller.canEditSelected;
     final status = query.status.name;
     final details = [
       '$observers ${observers == 1 ? 'observer' : 'observers'}',
       if (updatedAt != null) 'updated ${updatedAt.fmtDateTime()}',
-      if (s.isInfinite) 'infinite',
+      if (query.isInfinite) 'infinite',
     ];
 
     return Column(
@@ -287,20 +284,19 @@ class _DataTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DevtoolsTheme.of(context);
-    final data = query.snapshot.state.dataOrNull;
-    final toJson = query.snapshot.options?.toJson;
+    final data = query.data;
+    final toJson = query.options?.toJson;
     // A toJson option that returns another object shows another shape than
     // the cached data: an edit at a shown path could land on another key.
     final shaped = _isShaped(data, toJson);
-    final limit = data == null || query.snapshot.isInfinite || shaped
-        ? null
-        : jsonEditLimit(data);
+    final limit =
+        data == null || query.isInfinite || shaped ? null : jsonEditLimit(data);
     final editable =
-        !query.snapshot.isInfinite && data != null && !shaped && limit == null;
+        !query.isInfinite && data != null && !shaped && limit == null;
     final hint = editable
         ? 'Select a value to copy or edit it. Edits change the cache only, '
             'not the server.'
-        : data == null || query.snapshot.isInfinite
+        : data == null || query.isInfinite
             ? null
             : shaped
                 ? "Read only: shown through the query's toJson option."
@@ -340,10 +336,7 @@ class _DataTab extends StatelessWidget {
               child: JsonExplorer(
                 key: ValueKey(query.id),
                 data: data,
-                convert: (data) => toInspectable(
-                  data,
-                  toJson: query.snapshot.options?.toJson,
-                ),
+                convert: (data) => controller.inspect(query, data),
                 controller: explorer,
                 virtualized: true,
                 onEdit: editable ? controller.editSelectedData : null,
@@ -363,14 +356,13 @@ class _OptionsTab extends StatelessWidget {
 
   final QueryView query;
 
-  /// The client whose `defaultOptions` the values are compared with.
-  final QoraClient defaults;
+  /// The client defaults the values are compared with.
+  final QueryOptionsView defaults;
 
   @override
   Widget build(BuildContext context) {
-    final s = query.snapshot;
-    final o = s.options;
-    final d = defaults.config.defaultOptions;
+    final o = query.options;
+    final d = defaults;
     final theme = DevtoolsTheme.of(context);
     final staleAt = query.staleAt;
     final updatedAt = query.dataUpdatedAt;
@@ -405,8 +397,8 @@ class _OptionsTab extends StatelessWidget {
                     row('Retry delay', o.retryDelay, d.retryDelay),
                     row(
                       'Network mode',
-                      o.networkMode.name,
-                      d.networkMode.name,
+                      o.networkMode,
+                      d.networkMode,
                     ),
                     row(
                       'Refetch on window focus',
@@ -434,8 +426,8 @@ class _OptionsTab extends StatelessWidget {
                       d.structuralSharing,
                     ),
                     row('Enabled', o.enabled, d.enabled),
-                    if (o.providesTags case final tags? when tags.isNotEmpty)
-                      InspectorMetaRow('Tags:', tags.join(', ')),
+                    if (o.tags.isNotEmpty)
+                      InspectorMetaRow('Tags:', o.tags.join(', ')),
                   ],
                 ),
         ),
@@ -445,42 +437,18 @@ class _OptionsTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InspectorMetaRow('Created at:', s.createdAt.fmtDateTime()),
+              InspectorMetaRow('Created at:', query.createdAt.fmtDateTime()),
               if (updatedAt != null)
                 InspectorMetaRow('Data updated at:', updatedAt.fmtDateTime()),
               if (staleAt != null)
                 InspectorMetaRow('Stale at:', staleAt.fmtDateTime()),
-              InspectorMetaRow('GC time:', _duration(s.gcTime)),
-              if (s.gcAt case final gcAt?)
+              InspectorMetaRow('GC time:', _duration(query.gcTime)),
+              if (query.gcAt case final gcAt?)
                 InspectorMetaRow('GC at:', gcAt.fmtDateTime()),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The timeline filtered to the selected query.
-class _HistoryTab extends StatelessWidget {
-  const _HistoryTab({required this.query});
-
-  final QueryView query;
-
-  @override
-  Widget build(BuildContext context) {
-    final events =
-        context.watchPanel<TimelineNotifier>().eventsFor(query.id.key);
-    if (events.isEmpty) {
-      return const EmptyState(
-        message: 'No events for this query yet. The timeline keeps the last '
-            '200 events.',
-      );
-    }
-    return ListView.separated(
-      itemCount: events.length,
-      separatorBuilder: (_, __) => const Divider(height: 1),
-      itemBuilder: (_, i) => TimelineEventRow(event: events[i]),
     );
   }
 }
@@ -503,7 +471,7 @@ bool _isShaped(Object? data, Object? Function(Object?)? toJson) {
     try {
       return !identical(toJson(data), data);
     } catch (_) {
-      return false; // toInspectable falls back to the data itself.
+      return false; // The viewer falls back to the data itself.
     }
   }
 

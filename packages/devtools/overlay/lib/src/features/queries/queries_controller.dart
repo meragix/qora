@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:qora/qora.dart';
-import 'package:qora_devtools_overlay/src/model/data_edit.dart';
+import 'package:qora_devtools_overlay/src/model/query_options_view.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/inspectable.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
 
 /// Runs a callback before the next frame.
 typedef FrameScheduler = void Function(VoidCallback callback);
@@ -12,46 +13,41 @@ typedef FrameScheduler = void Function(VoidCallback callback);
 void _nextFrame(VoidCallback callback) =>
     SchedulerBinding.instance.scheduleFrameCallback((_) => callback());
 
-/// The Queries tab state, read from the cache of [client].
+/// The Queries tab state, read from the cache through [source].
 ///
-/// Reads [QoraClient.debugQuerySnapshots] and refreshes on
-/// [QoraClient.debugCacheEvents], at most once per frame: a refetch of 50
-/// queries costs one rebuild. A one-second tick also refreshes, because
-/// data turns stale with time and no event says so. Listeners are notified
-/// only when a row would render differently.
+/// Reads the rows and refreshes on cache changes, at most once per frame:
+/// a refetch of 50 queries costs one rebuild. A one-second tick also
+/// refreshes, because data turns stale with time and no event says so.
+/// Listeners are notified only when a row would render differently.
 ///
 /// Created when the panel opens and disposed when it closes, so a closed
 /// panel costs nothing.
 class QueriesController extends ChangeNotifier {
-  /// Watches the cache of [client].
+  /// Watches the cache through [source].
   ///
   /// [schedule] defers a refresh to the next frame; tests pass a microtask
   /// scheduler. [tick] is the period of the time-based refresh.
   QueriesController(
-    this.client, {
+    this.source, {
     FrameScheduler schedule = _nextFrame,
     Duration tick = const Duration(seconds: 1),
   }) : _schedule = schedule {
-    _queries = _read();
-    _events = client.debugCacheEvents.listen((_) => _markDirty());
+    _queries = source.read().rows;
+    _events = source.changes.listen((_) => _markDirty());
     _ticker = Timer.periodic(tick, (_) => _markDirty());
   }
 
-  /// The client whose cache is shown.
-  final QoraClient client;
+  /// Reads and writes the cache.
+  final QuerySource source;
 
   final FrameScheduler _schedule;
-  late final StreamSubscription<QueryCacheEvent> _events;
+  late final StreamSubscription<Object?> _events;
   late final Timer _ticker;
 
   List<QueryView> _queries = const [];
   QueryId? _selectedId;
   bool _dirty = false;
   bool _disposed = false;
-
-  // Formatted labels and ids by encoded key, so a refresh does not format
-  // every key again.
-  final _labels = <QueryId, String>{};
 
   /// One row per cached query, newest first.
   List<QueryView> get queries => _queries;
@@ -107,143 +103,66 @@ class QueriesController extends ChangeNotifier {
 
   /// Whether the selected query supports [reset], [remove] and the
   /// triggers: the core offers them for regular queries only.
-  bool get canEditSelected => !(selected?.snapshot.isInfinite ?? true);
+  bool get canEditSelected => !(selected?.isInfinite ?? true);
 
   /// Whether the selected query is in a triggered state that [restore] can
   /// undo.
-  bool get canRestoreSelected => _restorePoints.containsKey(_selectedId);
+  bool get canRestoreSelected => source.canRestore(_selectedId);
 
-  // State to restore per query, and the state the trigger applied: when the
-  // query moves on from the applied state (a fetch, setQueryData), the
-  // restore point is stale and is dropped.
-  final _restorePoints =
-      <QueryId, ({QoraState<Object?> saved, QoraState<Object?> applied})>{};
+  /// The client defaults the Options tab compares the selected query with.
+  QueryOptionsView get defaults => source.defaults;
+
+  /// [value] as the data viewers show it, through [query]'s toJson option.
+  Object? inspect(QueryView query, Object? value) =>
+      toInspectable(value, toJson: query.options?.toJson);
 
   /// Invalidates the selected query: observed, it refetches; unobserved, it
   /// is only marked stale.
-  void invalidate() => _act(
-        (q) => q.snapshot.isInfinite
-            ? client.invalidateInfiniteQuery(q.key)
-            : client.invalidate(q.key),
-      );
+  void invalidate() => _act(source.invalidate);
 
-  /// Puts the selected query back in `Initial`. A query watched by a
-  /// fetching `watchQuery` then refetches through an invalidation, which
-  /// trackers see; an observe-only or disabled watcher stays on `Initial`.
-  /// A fetch already running is left to land instead of being doubled.
-  void reset() => _act(
-        (q) {
-          _restorePoints.remove(q.id);
-          final fetching = client.debugQuerySnapshot(q.key)?.fetchStatus ==
-              FetchStatus.fetching;
-          client.debugSetQueryState(q.key, const Initial<Object?>());
-          if (!fetching && client.hasActiveWatcher(q.key)) {
-            client.invalidate(q.key);
-          }
-        },
-        regularOnly: true,
-      );
+  /// Puts the selected query back in `Initial`; see [QuerySource.reset].
+  void reset() => _act(source.reset, regularOnly: true);
 
   /// Removes the selected query from the cache.
-  void remove() => _act((q) => client.removeQuery(q.key), regularOnly: true);
+  void remove() => _act(source.remove, regularOnly: true);
 
   /// Shows the selected query as loading, keeping its data, until
   /// [restore].
-  void triggerLoading() =>
-      _trigger((data) => Loading<Object?>(previousData: data));
+  void triggerLoading() => _act((q) {
+        source.triggerLoading(q);
+        notifyListeners();
+      }, regularOnly: true);
 
   /// Puts the selected query in `Failure`, keeping its data, until
   /// [restore].
-  void triggerError() => _trigger(
-        (data) => Failure<Object?>(
-          error: Exception('Triggered from Qora DevTools'),
-          previousData: data,
-        ),
-      );
+  void triggerError() => _act((q) {
+        source.triggerError(q);
+        notifyListeners();
+      }, regularOnly: true);
 
-  /// Writes [value] at [path] (map keys and list indexes) in the data of
-  /// the selected query, as a `Success` updated now. Unlike `setQueryData`,
-  /// a pending `markStale` is kept, so the next mount still refetches.
-  ///
-  /// Returns why the edit was refused, or `null` once applied. Only JSON
-  /// data is editable, and the result must still match the query's type.
+  /// Writes [value] at [path] in the data of the selected query; see
+  /// [QuerySource.editData]. Returns why the edit was refused, or `null`
+  /// once applied.
   String? editSelectedData(List<Object> path, Object? value) {
     final q = selected;
     if (q == null) return 'No query is selected.';
-    if (q.snapshot.isInfinite) return 'Infinite queries cannot be edited.';
-    final live = client.debugQuerySnapshot(q.key);
-    if (live == null) return 'This query was removed from the cache.';
-    final data = live.state.dataOrNull;
-    if (!isJsonNative(data)) {
-      return 'Only JSON data (maps, lists, primitives) can be edited.';
-    }
-    final Object? next;
-    try {
-      next = replaceAt(data, path, value);
-    } on ArgumentError {
-      // A fetch or an edit changed the shape since the field was opened.
-      return 'This value no longer exists; reopen the field.';
-    } on TypeError {
-      return 'The value does not match the type of this list.';
-    }
-    try {
-      client.debugSetQueryState(
-        q.key,
-        Success<Object?>(data: next, updatedAt: DateTime.now()),
-      );
-    } on ArgumentError {
-      // Maps are rebuilt as Map<String, dynamic>, which a query typed with
-      // a narrower map (Map<String, int>) refuses.
-      return "The query's type does not accept the edited data. Typed "
-          'collections such as Map<String, int> cannot be edited.';
-    }
-    _restorePoints.remove(q.id);
-    _actionNotice = null;
-    return null;
+    final refused = source.editData(q, path, value);
+    if (refused == null) _actionNotice = null;
+    return refused;
   }
 
   /// Puts the selected query back in the state it had before the first
-  /// trigger.
+  /// trigger, or says why it cannot.
   void restore() {
     final q = selected;
-    final point = q == null ? null : _restorePoints.remove(q.id);
-    if (q == null || point == null) return;
-    // Rows refresh once per frame: a write may have landed since, and
-    // restoring over it would bring old data back.
-    if (_isLive(q, point.applied)) {
-      client.debugSetQueryState(q.key, point.saved);
-      _actionNotice = null;
-    } else {
-      _actionNotice = _changedSinceTrigger;
-    }
+    if (q == null || !source.canRestore(q.id)) return;
+    _actionNotice = source.restore(q) ? null : _changedSinceTrigger;
     notifyListeners();
   }
 
-  bool _isLive(QueryView q, QoraState<Object?> applied) =>
-      identical(client.debugQuerySnapshot(q.key)?.state, applied);
-
-  void _trigger(QoraState<Object?> Function(Object? data) build) => _act(
-        (q) {
-          // The row may be a frame old; act on the live state.
-          final live = client.debugQuerySnapshot(q.key)?.state;
-          if (live == null) return;
-          // Chained triggers keep the first saved state, so Restore goes
-          // back to the real one.
-          final point = _restorePoints[q.id];
-          final saved = point != null && identical(live, point.applied)
-              ? point.saved
-              : live;
-          client.debugSetQueryState(q.key, build(live.dataOrNull));
-          final applied = client.debugQuerySnapshot(q.key)!.state;
-          _restorePoints[q.id] = (saved: saved, applied: applied);
-          notifyListeners();
-        },
-        regularOnly: true,
-      );
-
   void _act(void Function(QueryView q) action, {bool regularOnly = false}) {
     final q = selected;
-    if (q == null || (regularOnly && q.snapshot.isInfinite)) return;
+    if (q == null || (regularOnly && q.isInfinite)) return;
     if (_actionNotice != null) {
       _actionNotice = null;
       notifyListeners();
@@ -262,43 +181,15 @@ class QueriesController extends ChangeNotifier {
   void _refresh() {
     _dirty = false;
     if (_disposed) return;
-    final next = _read();
-    _dropStaleRestorePoints(next);
-    if (_sameRows(_queries, next)) return;
-    _queries = next;
+    final (:rows, :lostRestorePoints) = source.read();
+    // The Restore button of the selected query disappears: say why.
+    if (lostRestorePoints.contains(_selectedId)) {
+      _actionNotice = _changedSinceTrigger;
+    }
+    if (_sameRows(_queries, rows)) return;
+    _queries = rows;
     _counts = null;
     notifyListeners();
-  }
-
-  List<QueryView> _read() {
-    final snapshots = client.debugQuerySnapshots();
-    final seen = <QueryId>{};
-    final views = <QueryView>[];
-    for (final s in snapshots) {
-      final id = QueryId(QueryView.encodeKey(s.key), isInfinite: s.isInfinite);
-      seen.add(id);
-      final label = _labels.putIfAbsent(id, () => QueryView.formatKey(s.key));
-      views.add(QueryView.reuse(s, id: id, label: label));
-    }
-    _labels.removeWhere((id, _) => !seen.contains(id));
-    views.sort((a, b) {
-      final byAge = b.snapshot.createdAt.compareTo(a.snapshot.createdAt);
-      return byAge != 0 ? byAge : a.id.toString().compareTo(b.id.toString());
-    });
-    return List.unmodifiable(views);
-  }
-
-  void _dropStaleRestorePoints(List<QueryView> rows) {
-    if (_restorePoints.isEmpty) return;
-    final states = {for (final q in rows) q.id: q.snapshot.state};
-    _restorePoints.removeWhere((id, point) {
-      final stale = !identical(states[id], point.applied);
-      // The Restore button of the selected query disappears: say why.
-      if (stale && id == _selectedId && states.containsKey(id)) {
-        _actionNotice = _changedSinceTrigger;
-      }
-      return stale;
-    });
   }
 
   static const _changedSinceTrigger =

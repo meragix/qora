@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
-import 'package:qora_devtools_overlay/src/features/queue/mutation_queue_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
 import 'package:qora_devtools_overlay/src/design/components/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/features/queue/queue_status_color.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/components/empty_state.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 /// Details of the selected call of the mutation queue.
 class QueueInspector extends StatelessWidget {
@@ -18,7 +18,7 @@ class QueueInspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watchPanel<MutationQueueNotifier>();
+    final notifier = context.watchPanel<QueueController>();
     final entry = notifier.selected;
 
     if (entry == null) {

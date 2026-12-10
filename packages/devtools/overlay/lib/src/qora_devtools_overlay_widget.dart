@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutation_inspector_notifier.dart';
-import 'package:qora_devtools_overlay/src/features/queue/mutation_queue_notifier.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutations_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
 import 'package:qora_devtools_overlay/src/features/timeline/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
+import 'package:qora_devtools_overlay/src/source/queue_source.dart';
 import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/features/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
@@ -147,7 +148,8 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
             _Themed(
               settings: _settings,
               child: QoraFab(
-                client: widget.client,
+                fetchingCount: widget.client.isFetchingCount,
+                fetchingCounts: widget.client.fetchingCountStream,
                 settings: _shell,
                 onTap: () => setState(() => _panelOpen = true),
               ),
@@ -197,21 +199,19 @@ class _PanelScope extends StatefulWidget {
 
 class _PanelScopeState extends State<_PanelScope> {
   late final QueriesController _queries;
-  late final MutationsNotifier _mutations;
-  late final MutationInspectorNotifier _mutationInspector;
+  late final MutationsController _mutations;
   late final TimelineNotifier _timeline;
-  late final MutationQueueNotifier _queue;
+  late final QueueController _queue;
   late final PanelClock _clock;
 
   @override
   void initState() {
     super.initState();
     final client = widget.client;
-    _queries = QueriesController(client);
-    _mutations = MutationsNotifier(widget.recorder);
-    _mutationInspector = MutationInspectorNotifier(widget.recorder);
+    _queries = QueriesController(QuerySource(client));
+    _mutations = MutationsController(widget.recorder);
     _timeline = TimelineNotifier(widget.recorder);
-    _queue = MutationQueueNotifier(client.mutationQueue);
+    _queue = QueueController(QueueSource(client.mutationQueue));
     _clock = PanelClock();
   }
 
@@ -219,7 +219,6 @@ class _PanelScopeState extends State<_PanelScope> {
   void dispose() {
     _queries.dispose();
     _mutations.dispose();
-    _mutationInspector.dispose();
     _timeline.dispose();
     _queue.dispose();
     _clock.dispose();
@@ -230,18 +229,15 @@ class _PanelScopeState extends State<_PanelScope> {
   Widget build(BuildContext context) {
     return PanelScope<QueriesController>(
       notifier: _queries,
-      child: PanelScope<MutationsNotifier>(
+      child: PanelScope<MutationsController>(
         notifier: _mutations,
-        child: PanelScope<MutationInspectorNotifier>(
-          notifier: _mutationInspector,
-          child: PanelScope<TimelineNotifier>(
-            notifier: _timeline,
-            child: PanelScope<MutationQueueNotifier>(
-              notifier: _queue,
-              child: PanelScope<PanelClock>(
-                notifier: _clock,
-                child: widget.child,
-              ),
+        child: PanelScope<TimelineNotifier>(
+          notifier: _timeline,
+          child: PanelScope<QueueController>(
+            notifier: _queue,
+            child: PanelScope<PanelClock>(
+              notifier: _clock,
+              child: widget.child,
             ),
           ),
         ),

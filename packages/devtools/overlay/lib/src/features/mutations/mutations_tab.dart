@@ -1,17 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutation_inspector_notifier.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutations_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
 import 'package:qora_devtools_overlay/src/features/mutations/mutation_row.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/components/empty_state.dart';
 import 'package:qora_devtools_overlay/src/design/components/panel_section.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/mutation_view.dart';
 
 class MutationsTab extends StatefulWidget {
-  final void Function(MutationEvent) onMutationTap;
+  final void Function(MutationView) onMutationTap;
 
   const MutationsTab({super.key, required this.onMutationTap});
 
@@ -38,11 +37,11 @@ class _MutationsTabState extends State<MutationsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watchPanel<MutationsNotifier>();
-    final mutations = notifier.mutations.reversed.toList();
-    // Drive active highlight from the notifier so it survives tab switches.
-    final selectedId =
-        context.watchPanel<MutationInspectorNotifier>().selected?.id;
+    final controller = context.watchPanel<MutationsController>();
+    final mutations = controller.mutations.reversed.toList();
+    // Drive active highlight from the controller so it survives tab
+    // switches.
+    final selectedId = controller.selectedId;
 
     if (mutations.isEmpty) {
       return const EmptyState(
@@ -62,11 +61,6 @@ class _MutationsTabState extends State<MutationsTab> {
                 MutationRow(
                   mutation: mutations[i],
                   isSelected: selectedId == mutations[i].id,
-                  elapsedMs: notifier.startedAtMs(mutations[i].id) != null &&
-                          mutations[i].type == MutationEventType.settled
-                      ? mutations[i].timestampMs -
-                          notifier.startedAtMs(mutations[i].id)!
-                      : null,
                   onTap: () => widget.onMutationTap(mutations[i]),
                 ),
                 if (i == mutations.length - 1)

@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutation_inspector_notifier.dart';
-import 'package:qora_devtools_overlay/src/features/queue/mutation_queue_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
 import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/shell/inspector_panel.dart';
 import 'package:qora_devtools_overlay/src/shell/panel_layout.dart';
@@ -74,11 +74,11 @@ class _PanelBodyState extends State<PanelBody> {
           _showInspector(InspectorKind.query);
         },
         onMutationTap: (mutation) {
-          context.readPanel<MutationInspectorNotifier>().select(mutation);
+          context.readPanel<MutationsController>().select(mutation);
           _showInspector(InspectorKind.mutation);
         },
         onQueueEntryTap: (entry) {
-          context.readPanel<MutationQueueNotifier>().select(entry);
+          context.readPanel<QueueController>().select(entry);
           _showInspector(InspectorKind.queue);
         },
       ),

@@ -3,14 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutation_inspector_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
 import 'package:qora_devtools_overlay/src/design/components/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/components/status_badge.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 /// Inspector detail view for a selected mutation.
 ///
@@ -42,8 +42,7 @@ class _MutationInspectorState extends State<MutationInspector>
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watchPanel<MutationInspectorNotifier>();
-    final detail = notifier.detail;
+    final detail = context.watchPanel<MutationsController>().selected;
     final theme = DevtoolsTheme.of(context);
 
     if (detail == null) {
@@ -82,7 +81,7 @@ class _MutationInspectorState extends State<MutationInspector>
                 padding: const EdgeInsets.all(12),
                 children: [
                   // MUTATION KEY
-                  if (detail.key != null && detail.key!.isNotEmpty)
+                  if (detail.key.isNotEmpty)
                     InspectorSection(
                       label: 'Mutation key',
                       child: Container(
@@ -92,7 +91,7 @@ class _MutationInspectorState extends State<MutationInspector>
                           borderRadius: 4.borderRadiusA,
                         ),
                         child: Text(
-                          detail.key!.fmtKey(),
+                          detail.key.fmtKey(),
                           style: theme.text.code,
                         ),
                       ),
@@ -100,7 +99,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // STATUS
                   InspectorSection(
                     label: 'Status',
-                    child: StatusBadge(status: detail.status),
+                    child: StatusBadge(status: detail.outcome.name),
                   ),
 
                   // METADATA
@@ -110,13 +109,13 @@ class _MutationInspectorState extends State<MutationInspector>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         InspectorMetaRow(
-                            'Created At', detail.createdAt.fmtDateTime()),
-                        if (detail.updatedAt != null)
+                            'Created At', detail.startedAt.fmtDateTime()),
+                        if (detail.settledAt case final settledAt?)
                           InspectorMetaRow(
-                              'Updated At', detail.updatedAt!.fmtDateTime()),
-                        if (detail.elapsedMs != null)
+                              'Updated At', settledAt.fmtDateTime()),
+                        if (detail.elapsed case final elapsed?)
                           InspectorMetaRow(
-                              'Duration:', '${detail.elapsedMs}ms'),
+                              'Duration:', '${elapsed.inMilliseconds}ms'),
                       ],
                     ),
                   ),

@@ -5,7 +5,7 @@ import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 /// Colour of each [QueryStatus] dot.
 Color queryStatusColor(QueryStatus status, DevtoolsColorTokens colors) =>
@@ -78,10 +78,10 @@ class QueryRow extends StatelessWidget {
                     runSpacing: 2,
                     children: [
                       _MetaChip(
-                        value: '${query.snapshot.observerCount}',
+                        value: '${query.observerCount}',
                         icon: LucideIcons.userRound,
                       ),
-                      if (query.snapshot.isInfinite)
+                      if (query.isInfinite)
                         const _MetaChip(
                           value: 'infinite',
                           icon: LucideIcons.listOrdered,

@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:qora/qora.dart';
-import 'package:qora_devtools_overlay/src/features/queue/mutation_queue_notifier.dart';
-import 'package:qora_devtools_overlay/src/features/mutations/mutations_notifier.dart';
+import 'package:qora_devtools_overlay/src/model/queue_entry_view.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/features/queries/queries_tab.dart';
@@ -12,13 +12,13 @@ import 'package:qora_devtools_overlay/src/features/queue/queue_tab.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/mutation_view.dart';
 import 'package:qora_devtools_overlay/src/features/queries/query_search_focus.dart';
 
 class LeftPanel extends StatefulWidget {
   final void Function(QueryView) onQueryTap;
-  final void Function(MutationEvent) onMutationTap;
-  final void Function(QueuedMutation) onQueueEntryTap;
+  final void Function(MutationView) onMutationTap;
+  final void Function(QueueEntryView) onQueueEntryTap;
 
   /// Called with `0` (queries), `1` (mutations) or `2` (queue) when the tab
   /// changes.
@@ -120,13 +120,13 @@ class _MutationsTabLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-      'Mutations (${context.watchPanel<MutationsNotifier>().mutations.length})');
+      'Mutations (${context.watchPanel<MutationsController>().mutations.length})');
 }
 
 class _QueueTabLabel extends StatelessWidget {
   const _QueueTabLabel();
 
   @override
-  Widget build(BuildContext context) => Text(
-      'Queue (${context.watchPanel<MutationQueueNotifier>().entries.length})');
+  Widget build(BuildContext context) =>
+      Text('Queue (${context.watchPanel<QueueController>().entries.length})');
 }

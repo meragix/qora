@@ -23,11 +23,12 @@ All notable changes to this project will be documented in this file.
 
 - Labels in sentence case; tabs show their row count.
 - Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
+- The Mutations tab keeps the last 200 calls, not 200 events.
 
 ### Removed
 
 - `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
-- The dependency on `provider`.
+- The dependencies on `provider` and `qora_devtools_shared`.
 
 ### Fixed
 

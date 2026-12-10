@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/query_options_view.dart';
 
 /// The status a query row shows, derived from the cache.
 ///
@@ -26,17 +26,7 @@ enum QueryStatus {
   stale,
 
   /// Observed, and the data is within its stale time.
-  fresh;
-
-  /// The status of [snapshot].
-  static QueryStatus of(QueryDebugSnapshot snapshot) {
-    if (snapshot.fetchStatus == FetchStatus.fetching) return fetching;
-    if (snapshot.fetchStatus == FetchStatus.paused) return paused;
-    if (snapshot.state is Failure) return error;
-    if (snapshot.observerCount == 0) return inactive;
-    if (snapshot.isStale) return stale;
-    return fresh;
-  }
+  fresh,
 }
 
 /// Identifies a query row: infinite and regular queries may share a key.
@@ -62,43 +52,42 @@ class QueryId {
   String toString() => isInfinite ? '$key (infinite)' : key;
 }
 
-/// One row of the Queries tab: a [QueryDebugSnapshot] with what the list
-/// needs precomputed.
+/// The kind of state a query holds, as the core models it.
+enum QueryPhase {
+  /// Never fetched, or reset.
+  initial,
+
+  /// A first fetch, or a refetch shown as loading.
+  loading,
+
+  /// Holds data.
+  success,
+
+  /// The last fetch failed.
+  failure,
+}
+
+/// One row of the Queries tab: what the cache held for one query when the
+/// row was built, with what the list needs precomputed.
 @immutable
 class QueryView {
-  /// Builds the row for [snapshot]. [label] and [id] are passed in so the
-  /// controller can reuse them across refreshes instead of re-encoding the
-  /// key every time.
-  const QueryView._({
+  /// Describes the query with [id].
+  const QueryView({
     required this.id,
     required this.label,
-    required this.snapshot,
+    required this.key,
     required this.status,
+    required this.phase,
+    required this.observerCount,
+    required this.isStale,
+    required this.createdAt,
+    required this.gcTime,
+    this.data,
+    this.error,
+    this.dataUpdatedAt,
+    this.gcAt,
+    this.options,
   });
-
-  /// Builds the row for [snapshot], encoding its key.
-  factory QueryView.from(QueryDebugSnapshot snapshot) => QueryView.reuse(
-        snapshot,
-        id: QueryId(
-          encodeKey(snapshot.key),
-          isInfinite: snapshot.isInfinite,
-        ),
-        label: formatKey(snapshot.key),
-      );
-
-  /// Builds the row for [snapshot] with an [id] and [label] computed earlier
-  /// for the same key.
-  factory QueryView.reuse(
-    QueryDebugSnapshot snapshot, {
-    required QueryId id,
-    required String label,
-  }) =>
-      QueryView._(
-        id: id,
-        label: label,
-        snapshot: snapshot,
-        status: QueryStatus.of(snapshot),
-      );
 
   /// Row identity, stable across refreshes.
   final QueryId id;
@@ -106,29 +95,51 @@ class QueryView {
   /// The key as shown in the list: `users › 42`.
   final String label;
 
-  /// What the cache held when the row was built.
-  final QueryDebugSnapshot snapshot;
+  /// The normalised key.
+  final List<dynamic> key;
 
   /// The status dot.
   final QueryStatus status;
 
-  /// The normalised key.
-  List<dynamic> get key => snapshot.key;
+  /// The kind of state the query holds.
+  final QueryPhase phase;
+
+  /// The data, or the previous data while loading or after an error.
+  final Object? data;
+
+  /// The error of the last failed fetch.
+  final Object? error;
 
   /// When the data was last written, or `null` without data.
-  DateTime? get dataUpdatedAt => switch (snapshot.state) {
-        Success(:final updatedAt) => updatedAt,
-        _ => null,
-      };
+  final DateTime? dataUpdatedAt;
+
+  /// Widgets, hooks and streams watching the query.
+  final int observerCount;
+
+  /// Whether the next mount or fetch would refetch.
+  final bool isStale;
+
+  /// When the query entered the cache.
+  final DateTime createdAt;
+
+  /// How long the query stays cached once unobserved.
+  final Duration gcTime;
+
+  /// When the query will be garbage collected, if it is scheduled.
+  final DateTime? gcAt;
+
+  /// The options of the last fetch, or `null` before it.
+  final QueryOptionsView? options;
+
+  /// Whether the query is an infinite query.
+  bool get isInfinite => id.isInfinite;
 
   /// When fresh data becomes stale, or `null` when it never does or the
   /// query has no fresh data.
   DateTime? get staleAt {
     final updatedAt = dataUpdatedAt;
-    final staleTime = snapshot.options?.staleTime;
-    if (updatedAt == null || staleTime == null || snapshot.isInfinite) {
-      return null;
-    }
+    final staleTime = options?.staleTime;
+    if (updatedAt == null || staleTime == null || isInfinite) return null;
     return updatedAt.add(staleTime);
   }
 
@@ -136,15 +147,15 @@ class QueryView {
   bool sameAs(QueryView other) =>
       other.id == id &&
       other.status == status &&
-      other.snapshot.observerCount == snapshot.observerCount &&
-      other.snapshot.isStale == snapshot.isStale &&
+      other.phase == phase &&
+      other.observerCount == observerCount &&
+      other.isStale == isStale &&
       other.dataUpdatedAt == dataUpdatedAt &&
-      other.snapshot.gcAt == snapshot.gcAt &&
-      // Infinite snapshots build a new state object on every read: compare
+      other.gcAt == gcAt &&
+      // Infinite queries build a new state object on every read: compare
       // what it holds rather than the object.
-      other.snapshot.state.runtimeType == snapshot.state.runtimeType &&
-      identical(other.snapshot.state.dataOrNull, snapshot.state.dataOrNull) &&
-      identical(other.snapshot.state.errorOrNull, snapshot.state.errorOrNull);
+      identical(other.data, data) &&
+      identical(other.error, error);
 
   /// The JSON encoding used as row identity. Key parts are encoded like the
   /// core encodes them, with their `toJson()`, so distinct keys never share a

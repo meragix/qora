@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/shell/launcher/fab_badge.dart';
 import 'package:qora_devtools_overlay/src/shell/shell_geometry.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_shadows.dart';
@@ -15,14 +14,18 @@ class QoraFab extends StatefulWidget {
   const QoraFab({
     super.key,
     required this.onTap,
-    required this.client,
+    required this.fetchingCount,
+    required this.fetchingCounts,
     required this.settings,
   });
 
   final VoidCallback onTap;
 
-  /// The client whose running fetches the badge counts.
-  final QoraClient client;
+  /// Running fetches when the launcher is built, for the badge.
+  final int fetchingCount;
+
+  /// Running fetches on every change, for the badge.
+  final Stream<int> fetchingCounts;
 
   /// Where the launcher sits.
   final ShellSettings settings;
@@ -98,7 +101,10 @@ class _QoraFabState extends State<QoraFab> {
                     ),
                   ),
                 ),
-                FabBadge(client: widget.client),
+                FabBadge(
+                  initialCount: widget.fetchingCount,
+                  counts: widget.fetchingCounts,
+                ),
               ],
             ),
           ),

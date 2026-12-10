@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/features/settings/devtools_settings.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
 
 QueryView _row(
   String key, {
@@ -10,7 +11,7 @@ QueryView _row(
   int observers = 1,
   bool isStale = false,
 }) =>
-    QueryView.from(QueryDebugSnapshot(
+    queryViewOf(QueryDebugSnapshot(
       key: [key],
       state: state,
       fetchStatus: fetchStatus,

@@ -1,27 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
+import 'package:qora_devtools_overlay/src/model/mutation_view.dart';
+import 'package:qora_devtools_overlay/src/design/format.dart';
 
 class MutationRow extends StatelessWidget {
-  final MutationEvent mutation;
+  final MutationView mutation;
   final VoidCallback onTap;
   final bool isSelected;
-
-  /// Round-trip duration from `started` to `settled`, or `null` if pending.
-  final int? elapsedMs;
 
   const MutationRow({
     super.key,
     required this.mutation,
     required this.onTap,
     this.isSelected = false,
-    this.elapsedMs,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = DevtoolsTheme.of(context);
+    final elapsedMs = mutation.elapsed?.inMilliseconds;
     return InkWell(
       onTap: onTap,
       hoverColor: theme.colors.rowHover,
@@ -41,7 +39,7 @@ class MutationRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StatusDot(status: _queryStatus(mutation)),
+            _StatusDot(outcome: mutation.outcome),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -63,7 +61,8 @@ class MutationRow extends StatelessWidget {
                             size: 13, color: theme.colors.textDisabled),
                         const SizedBox(width: 3),
                         Text(
-                          mutation.timestampMs.fmtTimeAgo(),
+                          (mutation.settledAt ?? mutation.startedAt)
+                              .fmtTimeAgo(),
                           style: TextStyle(
                               fontSize: 10, color: theme.colors.textDisabled),
                         ),
@@ -86,37 +85,14 @@ class MutationRow extends StatelessWidget {
       ),
     );
   }
-
-  _MutationStatus _queryStatus(MutationEvent e) {
-    if (e.type == MutationEventType.settled) {
-      return (e.success ?? false)
-          ? _MutationStatus.success
-          : _MutationStatus.error;
-    }
-    return _MutationStatus.pending;
-  }
-}
-
-// ── Status enum ──────────────────────────────────────────────────────────────
-
-enum _MutationStatus {
-  pending,
-  success,
-  error;
-
-  Color color(DevtoolsColorTokens colors) => switch (this) {
-        pending => colors.statusFetching,
-        success => colors.statusFresh,
-        error => colors.statusError,
-      };
 }
 
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
 
 class _StatusDot extends StatelessWidget {
-  const _StatusDot({required this.status});
+  const _StatusDot({required this.outcome});
 
-  final _MutationStatus status;
+  final MutationOutcome outcome;
 
   @override
   Widget build(BuildContext context) {
@@ -125,9 +101,16 @@ class _StatusDot extends StatelessWidget {
       width: 10,
       height: 10,
       decoration: BoxDecoration(
-        color: status.color(DevtoolsTheme.of(context).colors),
+        color: _color(outcome, DevtoolsTheme.of(context).colors),
         shape: BoxShape.circle,
       ),
     );
   }
 }
+
+Color _color(MutationOutcome outcome, DevtoolsColorTokens colors) =>
+    switch (outcome) {
+      MutationOutcome.pending => colors.statusFetching,
+      MutationOutcome.success => colors.statusFresh,
+      MutationOutcome.error => colors.statusError,
+    };
