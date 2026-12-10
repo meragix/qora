@@ -525,6 +525,8 @@ class QoraClient implements MutationTracker {
   /// ```
   ///
   /// Trackers attached with [addTracker] are kept and keep receiving events.
+  /// A [tracker] already attached with [addTracker] becomes the base tracker
+  /// and can no longer be removed with [removeTracker].
   void setTracker(QoraTracker tracker) {
     assert(
       _baseTracker is NoOpTracker,
@@ -533,6 +535,8 @@ class QoraClient implements MutationTracker {
       'Configure the tracker once, before any queries are issued.',
     );
     _baseTracker = tracker;
+    // A tracker is attached once: as the base, it leaves the added list.
+    _addedTrackers.removeWhere((t) => identical(t, tracker));
     _composeTrackers();
   }
 

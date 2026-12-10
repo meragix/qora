@@ -498,5 +498,18 @@ void main() {
       expect(calls, ['base fetching', 'base fetched']);
       expect(client.removeTracker(base), isFalse);
     });
+
+    test('setTracker with an added tracker does not deliver twice', () async {
+      final calls = <String>[];
+      final tracker = _NamedTracker(calls, 't');
+      final client = QoraClient()
+        ..addTracker(tracker)
+        ..setTracker(tracker);
+      addTearDown(client.dispose);
+
+      await client.fetchQuery<int>(key: ['a'], fetcher: () async => 1);
+
+      expect(calls, ['t fetching', 't fetched']);
+    });
   });
 }
