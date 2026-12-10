@@ -1,6 +1,8 @@
 // Golden images of the whole panel. Pixels differ between operating systems,
 // so the references are made on Linux, like CI, and the test is skipped
-// elsewhere. To update them after a visual change, from the repository root:
+// elsewhere. To update them after a visual change, either download the
+// "overlay-goldens" artifact of the overlay goldens workflow run for your
+// push, or run, from the repository root:
 //
 //   scripts/update-goldens.sh
 //
