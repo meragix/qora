@@ -47,6 +47,8 @@ class QuerySearchFocus extends ChangeNotifier {
 ///
 /// Takes focus when the panel opens, so the shortcuts work without a click
 /// first; closing the panel hands focus back to what the app had focused.
+/// Focus the app requests later, such as an autofocused field at startup
+/// with `initialIsOpen`, wins.
 /// Handlers deeper in the panel see Escape first: the value editor cancels
 /// the edit and the data tree clears its selection before the panel closes.
 class PanelShortcuts extends StatefulWidget {
