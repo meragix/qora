@@ -552,6 +552,8 @@ Deviations from the plan below: `CacheSource` is `QueriesController`; there is n
 
 ### P2: redesign (overlay 0.6.0)
 
+Decided 2026-12-10: one PR per lot below, one 0.6.0 release. Lot 1 also drops `provider` and removes the deprecated `QoraInspector` and `OverlayTracker`. The actions of 7.6 (Trigger loading, Trigger error, Restore, Reset) rely on one new public debug method in `qora` 1.6.0 that sets a query state; Refetch stays out (decision of P1). Data editing covers JSON-native data only (maps, lists, primitives) through `setQueryData`; typed models stay read only. Settings live in memory.
+
 1. Shell: draggable sheet on phones, docked and resizable panel on large screens, SafeArea, keyboard insets, draggable launcher.
 2. Header status chips, sort, filters, settings, light theme.
 3. Query details: actions table of 7.6, Data / Options / History, editable data.
