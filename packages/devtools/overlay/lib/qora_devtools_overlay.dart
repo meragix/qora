@@ -1,27 +1,20 @@
-/// Qora DevTools Overlay: in-app debug panel.
+/// Qora DevTools overlay: an in-app debug panel for Qora.
 ///
-/// A debug-only overlay that injects a floating action button and a 3-column
-/// panel (Queries / Mutations / Timeline) directly into the running Flutter app.
-/// Zero overhead in release builds: the entire widget tree is guarded by
-/// [kDebugMode] and tree-shaken by the Dart compiler.
-///
-/// ## Quick start
+/// Wrap the app with [QoraDevtoolsOverlay]: a floating button opens a panel
+/// with the queries, mutations, queue and timeline of the client. Outside
+/// debug builds the widget returns the app and the compiler drops the
+/// overlay.
 ///
 /// ```dart
-/// // 1. Create a tracker and connect it to QoraClient:
-/// final tracker = OverlayTracker();
-/// final client  = QoraClient(tracker: tracker);
-///
-/// // 2. Wrap your app:
 /// runApp(
-///   QoraInspector(
-///     tracker: tracker,
-///     child: MyApp(),
+///   QoraDevtoolsOverlay(
+///     client: client,
+///     child: const MyApp(),
 ///   ),
 /// );
 /// ```
 library;
 
-// Public API: the two types users need to wire the overlay.
 export 'src/data/overlay_tracker.dart' show OverlayTracker;
-export 'src/ui/qora_inspector.dart' show QoraInspector;
+export 'src/qora_devtools_overlay_widget.dart'
+    show QoraDevtoolsOverlay, QoraInspector;

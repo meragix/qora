@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
+/// Colour of each [QueryStatus] dot.
+Color queryStatusColor(QueryStatus status) => switch (status) {
+      QueryStatus.fetching => DevtoolsColors.statusFetching,
+      QueryStatus.paused => DevtoolsColors.purple400,
+      QueryStatus.error => DevtoolsColors.statusError,
+      QueryStatus.inactive => DevtoolsColors.statusIdle,
+      QueryStatus.stale => DevtoolsColors.statusStale,
+      QueryStatus.fresh => DevtoolsColors.statusFresh,
+    };
+
 class QueryRow extends StatelessWidget {
-  final QueryEvent query;
+  final QueryView query;
   final VoidCallback onTap;
   final bool isSelected;
 
@@ -35,20 +48,46 @@ class QueryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _StatusDot(status: _queryStatus(query)),
+            Tooltip(
+              message: query.status.name,
+              child: Container(
+                margin: 6.edgeInsetsT,
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: queryStatusColor(query.status),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    query.key.fmtQueryKey(),
+                    query.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: DevtoolsTypography.queryKey,
                   ),
                   const SizedBox(height: 4),
-                  _MetaRow(query: query),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 2,
+                    children: [
+                      _MetaChip(
+                        value: '${query.snapshot.observerCount}',
+                        icon: LucideIcons.userRound,
+                      ),
+                      if (query.snapshot.isInfinite)
+                        const _MetaChip(
+                          value: 'infinite',
+                          icon: LucideIcons.listOrdered,
+                        ),
+                      if (query.staleAt != null) _StaleIn(query.staleAt!),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -57,92 +96,23 @@ class QueryRow extends StatelessWidget {
       ),
     );
   }
-
-  _QueryStatus _queryStatus(QueryEvent q) {
-    if (q.status == 'loading') return _QueryStatus.fetching;
-    if (q.status == 'error') return _QueryStatus.error;
-    if (q.status == 'idle') return _QueryStatus.idle;
-    if (q.status == 'success') {
-      if (q.staleTimeMs != null && q.staleTimeMs! > 0) {
-        final staleAt = q.timestampMs + q.staleTimeMs!;
-        if (DateTime.now().millisecondsSinceEpoch >= staleAt) {
-          return _QueryStatus.stale;
-        }
-      }
-      return _QueryStatus.fresh;
-    }
-    return _QueryStatus.stale;
-  }
 }
 
-// ── Status enum ──────────────────────────────────────────────────────────────
+/// "stale: 4s", counting down on the shared [PanelClock].
+class _StaleIn extends StatelessWidget {
+  const _StaleIn(this.staleAt);
 
-enum _QueryStatus {
-  fetching(DevtoolsColors.statusFetching),
-  error(DevtoolsColors.statusError),
-  fresh(DevtoolsColors.statusFresh),
-  stale(DevtoolsColors.statusStale),
-  idle(DevtoolsColors.statusIdle);
-
-  const _QueryStatus(this.color);
-  final Color color;
-}
-
-// ── Sub-widgets ───────────────────────────────────────────────────────────────
-
-class _StatusDot extends StatelessWidget {
-  const _StatusDot({required this.status});
-
-  final _QueryStatus status;
+  final DateTime staleAt;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: 6.edgeInsetsT,
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: status.color,
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-}
-
-class _MetaRow extends StatelessWidget {
-  const _MetaRow({required this.query});
-
-  final QueryEvent query;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    // Stale time counts from the last data update. No gc countdown: gc
-    // starts when the last observer leaves, which the overlay cannot see.
-    // Only a success row was updated at its timestamp; an error or idle row
-    // was not, so a countdown from it would be wrong.
-    final staleTimeLeft = query.staleTimeMs != null && query.status == 'success'
-        ? (query.timestampMs + query.staleTimeMs!) - now
-        : null;
-
-    return Wrap(
-      spacing: 10,
-      runSpacing: 2,
-      children: [
-        _MetaChip(
-          label: '',
-          value: '${query.observerCount}',
-          icon: LucideIcons.userRound,
-        ),
-        _MetaChip(
-          label: 'stale: ',
-          value: staleTimeLeft != null ? staleTimeLeft.fmtQueryTime() : '-',
-          icon: LucideIcons.clock,
-          color: staleTimeLeft != null && staleTimeLeft <= 0
-              ? DevtoolsColors.orange400
-              : null,
-        ),
-      ],
+    final now = context.watch<PanelClock>().value;
+    final left = staleAt.difference(now).inMilliseconds;
+    return _MetaChip(
+      label: 'stale: ',
+      value: left > 0 ? left.fmtQueryTime() : 'now',
+      icon: LucideIcons.clock,
+      color: left <= 0 ? DevtoolsColors.orange400 : null,
     );
   }
 }
@@ -154,10 +124,10 @@ class _MetaChip extends StatelessWidget {
   final Color? color;
 
   const _MetaChip({
-    required this.label,
     required this.value,
-    this.icon = Icons.info_outline,
-    this.color = DevtoolsColors.textDisabled,
+    required this.icon,
+    this.label = '',
+    this.color,
   });
 
   @override
@@ -174,8 +144,10 @@ class _MetaChip extends StatelessWidget {
               TextSpan(text: label),
               TextSpan(
                 text: value,
-                style: DevtoolsTypography.queryMeta.copyWith(color: color),
-              )
+                style: DevtoolsTypography.queryMeta.copyWith(
+                  color: color ?? DevtoolsColors.textDisabled,
+                ),
+              ),
             ],
           ),
         ),

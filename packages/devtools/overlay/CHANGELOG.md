@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `QoraDevtoolsOverlay(client:)`: one widget, no tracker to install.
+
+### Changed
+
+- Queries tab reads the cache: `initialData`, failed and infinite queries show.
+- Nothing is serialized on the fetch path; data converts when opened.
+- Requires `qora` 1.5.0.
+
+### Deprecated
+
+- `QoraInspector` and `OverlayTracker`; removal planned for 0.6.0.
+
+### Removed
+
+- `OverlayTracker.onQuery` and `OverlayTracker.queryHistory`.
+
 ## [0.4.0] - 2026-11-17
 
 ### Added

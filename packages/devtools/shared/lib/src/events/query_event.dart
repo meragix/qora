@@ -3,13 +3,13 @@ import 'qora_event.dart';
 /// Enumerates query event subtypes emitted by the runtime.
 ///
 /// The variant drives how the DevTools UI interprets the associated
-/// [QueryEvent] — e.g. `fetched` may carry large payload metadata while
+/// [QueryEvent]: `fetched`, for example, may carry large payload metadata while
 /// `invalidated` carries no data at all.
 enum QueryEventType {
   /// A query has completed a fetch cycle (success or error).
   ///
   /// This is the most common event kind. For large results the data is not
-  /// inlined — check [QueryEvent.hasLargePayload] and pull chunks via
+  /// inlined: check [QueryEvent.hasLargePayload] and pull chunks via
   /// `ext.qora.getPayloadChunk`.
   fetched,
 
@@ -42,7 +42,7 @@ enum QueryEventType {
 /// When [hasLargePayload] is `false`, [data] contains the full payload and
 /// no additional pull is necessary.
 ///
-/// ## Scaling note — summary field
+/// ## Scaling note: summary field
 ///
 /// [summary] is always populated regardless of payload size and provides a
 /// lightweight preview (`approxBytes`, `itemCount`) that the cache inspector
@@ -74,7 +74,7 @@ final class QueryEvent extends QoraEvent {
   /// Opaque server-side identifier used to pull chunks from the runtime.
   ///
   /// Only set when [hasLargePayload] is `true`. Expires after 30 seconds on
-  /// the runtime side ([PayloadStore] TTL) — pull all chunks promptly after
+  /// the runtime side ([PayloadStore] TTL), so pull all chunks promptly after
   /// receiving the event.
   final String? payloadId;
 
@@ -86,8 +86,8 @@ final class QueryEvent extends QoraEvent {
   /// Lightweight payload summary shown before the full data is pulled.
   ///
   /// Typical fields:
-  /// - `approxBytes` (int) — approximate serialised size in bytes.
-  /// - `itemCount` (int) — element count for lists and maps.
+  /// - `approxBytes` (int): approximate serialised size in bytes.
+  /// - `itemCount` (int): element count for lists and maps.
   ///
   /// May be `null` for non-data events such as `invalidated`.
   final Map<String, Object?>? summary;
@@ -113,7 +113,7 @@ final class QueryEvent extends QoraEvent {
   final int observerCount;
 
   /// Timestamp (ms since epoch) when this query key was first observed by the
-  /// tracker. Populated by [OverlayTracker] / [VmTracker] from an internal
+  /// tracker. Populated by `VmTracker` from an internal
   /// first-seen map. `null` for events emitted by older runtimes.
   final int? createdAtMs;
 

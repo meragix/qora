@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/data/overlay_tracker.dart';
+import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Maintains the current set of observed mutations for the Mutations panel.
 ///
-/// Listens to [OverlayTracker.onMutation] and keeps a map of
+/// Listens to [TimelineRecorder.onMutation] and keeps a map of
 /// mutation id → latest [MutationEvent], so that multiple events for the
 /// same mutation (started → settled) are collapsed into a single row.
 class MutationsNotifier extends ChangeNotifier {
-  final OverlayTracker _tracker;
+  final TimelineRecorder _tracker;
   late final StreamSubscription<MutationEvent> _sub;
 
   /// mutation id → latest MutationEvent

@@ -1,6 +1,5 @@
 // ignore_for_file: avoid_print
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
@@ -8,16 +7,12 @@ import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 // ---------------------------------------------------------------------------
 // App entry point
 //
-// OverlayTracker connects QoraClient to the in-app panel.
-// QoraInspector wraps the app and injects the FAB + panel.
-// In release builds both are zero-cost — QoraInspector returns child directly
-// and QoraClient defaults to NoOpTracker.
+// QoraDevtoolsOverlay wraps the app and adds a floating button that opens
+// the panel. It reads the client's cache and attaches its own tracker, so the
+// client needs no setup. In release builds it returns the app unchanged.
 // ---------------------------------------------------------------------------
 
 void main() {
-  // One shared tracker — both QoraClient and QoraInspector use the same instance.
-  final tracker = OverlayTracker();
-
   final client = QoraClient(
     config: const QoraClientConfig(
       defaultOptions: QoraOptions(
@@ -25,17 +20,11 @@ void main() {
         retryCount: 2,
       ),
     ),
-    // Pass tracker only in debug — QoraClient falls back to NoOpTracker in release,
-    // so no events are emitted and the ring-buffer stays empty.
-    tracker: kDebugMode ? tracker : null,
   );
 
   runApp(
-    // QoraInspector is a no-op wrapper in release builds — returns child directly.
-    // In debug builds it adds a floating action button (bottom-right) that
-    // opens a 3-column panel: Queries · Mutations · Timeline.
-    QoraInspector(
-      tracker: tracker,
+    QoraDevtoolsOverlay(
+      client: client,
       child: MyApp(client: client),
     ),
   );
@@ -56,7 +45,7 @@ class MyApp extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Home screen — navigate to examples
+// Home screen: navigate to examples
 // ---------------------------------------------------------------------------
 
 class HomeScreen extends StatelessWidget {
@@ -71,13 +60,13 @@ class HomeScreen extends StatelessWidget {
       body: ListView(
         children: [
           ListTile(
-            title: const Text('Query — user list'),
+            title: const Text('Query: user list'),
             subtitle: const Text('Tap "refresh" to trigger a fetch event'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _push(context, UserListScreen(client: client)),
           ),
           ListTile(
-            title: const Text('Mutation — update user'),
+            title: const Text('Mutation: update user'),
             subtitle: const Text('Tap "Save" to trigger a mutation event'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _push(context, UpdateUserScreen(client: client)),
@@ -102,7 +91,7 @@ class HomeScreen extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Example 1 — useQuery: triggers query events in the overlay timeline
+// Example 1: useQuery: triggers query events in the overlay timeline
 // ---------------------------------------------------------------------------
 
 class UserListScreen extends StatefulWidget {
@@ -173,7 +162,7 @@ class _UserListScreenState extends State<UserListScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// Example 2 — Mutation: appears in Mutations tab + Timeline
+// Example 2: Mutation: appears in Mutations tab + Timeline
 // ---------------------------------------------------------------------------
 
 class UpdateUserScreen extends StatefulWidget {
@@ -262,7 +251,7 @@ class _UpdateUserScreenState extends State<UpdateUserScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// Example 3 — Optimistic update: appears in Timeline as "Optimistic Update"
+// Example 3: Optimistic update: appears in Timeline as "Optimistic Update"
 // ---------------------------------------------------------------------------
 
 class OptimisticScreen extends StatefulWidget {
@@ -283,7 +272,7 @@ class _OptimisticScreenState extends State<OptimisticScreen> {
     // 1. Capture the current cache snapshot for rollback.
     final snapshot = widget.client.getQueryData<User>(const ['users', 1]);
 
-    // 2. Write the optimistic value — triggers onOptimisticUpdate in tracker.
+    // 2. Write the optimistic value: triggers onOptimisticUpdate in tracker.
     widget.client.setQueryData<User>(
       const ['users', 1],
       const User(id: 1, name: 'Optimistic Alice', email: 'alice@x.com'),
@@ -295,7 +284,7 @@ class _OptimisticScreenState extends State<OptimisticScreen> {
       widget.client.invalidate(const ['users', 1]);
       setState(() => _status = 'confirmed ✓');
     } catch (_) {
-      // 4. Rollback on failure — snapshot restores the pre-optimistic state.
+      // 4. Rollback on failure: snapshot restores the pre-optimistic state.
       widget.client.restoreQueryData(const ['users', 1], snapshot);
       setState(() => _status = 'rolled back ✗');
     }

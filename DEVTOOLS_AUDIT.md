@@ -540,6 +540,10 @@ Still open after 0.4.0: hydration and `initialData` create no row (no tracker ho
 
 ### P1: cache-backed model and performance (overlay 0.5.0, `qora` 1.5.0)
 
+Decided 2026-12-09: the three core additions, no refetch API (invalidating an observed query refetches it), `QoraInspector` deprecated, two PRs for one release. Status: core on `feat/core-debug-api`, overlay on `feat/devtools-overlay-0.5`, not released.
+
+Deviations from the plan below: `CacheSource` is `QueriesController`; there is no `MutationSource`, the Mutations tab stays on the `TimelineRecorder` ring buffer, which already holds the last 200 events without serialization. `provider` is kept.
+
 1. Core debug API (needs your decision, section 4.2): `debugCacheEvents`, `debugQuerySnapshot`, `addTracker` / `removeTracker`, and a refetch for the overlay.
 2. Overlay `CacheSource`, `MutationSource` (on `mutationEvents`), `TimelineRecorder`; delete `OverlayTracker` state mirroring, `CacheNotifier`, `OptimisticEvent`.
 3. `QoraDevtoolsOverlay(client:)` entry point; `QoraInspector` / `OverlayTracker` deprecated.

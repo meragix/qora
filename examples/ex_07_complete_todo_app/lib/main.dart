@@ -14,7 +14,7 @@ import 'features/todos/ui/todo_list_screen.dart';
 import 'shared/widgets/offline_banner.dart';
 
 /// Bootstrap:
-/// 1. Open [HiveStorageAdapter] — initialises Hive paths for the platform.
+/// 1. Open [HiveStorageAdapter], which initialises Hive paths for the platform.
 /// 2. Build [PersistQoraClient] with [NetworkMode.offlineFirst] so cached data
 ///    is served instantly and revalidation happens in the background.
 /// 3. Register serializers so [AuthUser] survives app restarts.
@@ -23,7 +23,6 @@ import 'shared/widgets/offline_banner.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final overlay = OverlayTracker();
   final storage = await HiveStorageAdapter.open('qora_cache');
   final connectivity = SimulatedConnectivityManager();
   final auth = AuthService();
@@ -50,13 +49,12 @@ Future<void> main() async {
   final api = TodoApi();
 
   if (kDebugMode) {
-    QoraDevtools.setup(client, additionalTrackers: [overlay]);
+    QoraDevtools.setup(client);
   }
 
   runApp(
-    QoraInspector(
-      tracker: overlay,
-      client: kDebugMode ? client : null,
+    QoraDevtoolsOverlay(
+      client: client,
       child: QoraScope(
         client: client,
         lifecycleManager: FlutterLifecycleManager(qoraClient: client),

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:qora_devtools_overlay/src/domain/queries_notifier.dart';
+import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
@@ -21,7 +22,9 @@ class PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = context.watch<QueriesNotifier>().activeQueryCount;
+    final activeCount = context.watch<QoraClient?>() == null
+        ? 0
+        : context.watch<QueriesController>().fetchingCount;
 
     return Container(
       color: DevtoolsColors.background,
@@ -44,7 +47,7 @@ class PanelHeader extends StatelessWidget {
             style: DevtoolsTypography.sectionTitle,
           ),
           const SizedBox(width: 8),
-          // Badge "5 queries active"
+          // Number of fetches running
           if (activeCount > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -53,7 +56,7 @@ class PanelHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                '$activeCount ${activeCount == 1 ? 'query' : 'queries'} active',
+                '$activeCount fetching',
                 style: DevtoolsTypography.smallMuted
                     .copyWith(fontWeight: FontWeight.w500),
               ),
