@@ -8,7 +8,7 @@ import 'package:qora/src/state/qora_state.dart';
 /// An entry in the query cache.
 ///
 /// Holds the current [QoraState] and manages a reactive broadcast stream so
-/// that all active subscribers instantly receive every state transition —
+/// that all active subscribers instantly receive every state transition,
 /// whether triggered by a fetch, [QoraClient.setQueryData], or an
 /// invalidation.
 ///
@@ -82,10 +82,12 @@ class CacheEntry<T> {
   /// Push [newState] to all active subscribers and update internal state.
   ///
   /// No-op if this entry has been [dispose]d.
-  void updateState(QoraState<T> newState) {
+  void updateState(QoraState<T> newState) => _setState(newState);
+
+  void _setState(QoraState<T> newState, {bool keepForcedStale = false}) {
     if (_isDisposed) return;
     _state = newState;
-    _forcedStale = false;
+    if (!keepForcedStale) _forcedStale = false;
     lastAccessedAt = DateTime.now();
     if (!_controller.isClosed) {
       _controller.add(newState);
@@ -159,6 +161,7 @@ class CacheEntry<T> {
 
   /// Whether [state] can be rebuilt as a `QoraState<T>`: its data and
   /// previous data, when present, are [T].
+  @internal
   bool debugAccepts(QoraState<Object?> state) => switch (state) {
         Initial() => true,
         Loading(:final previousData) ||
@@ -172,6 +175,10 @@ class CacheEntry<T> {
   /// Used by [QoraClient.debugSetQueryState], whose caller only knows
   /// `QoraState<Object?>`. Check [debugAccepts] first: data of another type
   /// fails the casts.
+  ///
+  /// Unlike [updateState], keeps a pending [markStale]: a debug write is not
+  /// a fetch, so it must not cancel the revalidation the app asked for.
+  @internal
   void debugSetState(QoraState<Object?> state) {
     final QoraState<T> next = switch (state) {
       Initial() => Initial<T>(),
@@ -186,7 +193,7 @@ class CacheEntry<T> {
           previousData: previousData as T?,
         ),
     };
-    updateState(next);
+    _setState(next, keepForcedStale: true);
   }
 
   /// Mark this entry as stale by transitioning to [Loading] with the

@@ -1481,12 +1481,13 @@ class QoraClient implements MutationTracker {
   /// [state] is typically a `QoraState<Object?>`: it is rebuilt with the
   /// type of the cached query, so its data and previous data must be of that
   /// type. Passing back the `state` of a [debugQuerySnapshot] taken earlier
-  /// restores the query exactly.
+  /// restores what observers saw. A pending [markStale] is kept either way.
   ///
   /// Only what observers see changes: no fetch starts or stops, nothing is
   /// persisted, and a fetch that completes afterwards replaces the state as
-  /// usual. Observers and [debugCacheEvents] are notified like for any
-  /// state change; trackers are not.
+  /// usual. A fetch cancelled after this call leaves the debug state in
+  /// place. Observers and [debugCacheEvents] are notified like for any state
+  /// change; trackers are not.
   ///
   /// No-op when [key] is not cached or is an infinite query. Throws an
   /// [ArgumentError], leaving the query untouched, when the data is not of
