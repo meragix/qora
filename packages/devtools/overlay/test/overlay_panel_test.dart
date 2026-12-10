@@ -130,7 +130,7 @@ void main() {
     await tester.tap(find.text('todos').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('error'), findsOneWidget);
+    expect(find.textContaining('Error · ', findRichText: true), findsOneWidget);
     expect(find.textContaining('boom'), findsOneWidget);
     expect(find.text('Invalidate'), findsOneWidget);
     expect(find.text('Refetch'), findsNothing);

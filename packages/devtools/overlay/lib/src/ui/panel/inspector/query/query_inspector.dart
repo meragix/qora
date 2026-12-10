@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
@@ -12,11 +16,8 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
-/// Inspector detail view for the selected query.
-///
-/// Two tabs (memorised across selections):
-/// - OVERVIEW: key, actions, metadata;
-/// - DATA: the cached data, converted only while this tab is shown.
+/// Details of the selected query: a summary with the actions, then the
+/// Data, Options and History tabs (the tab is kept across selections).
 class QueryInspector extends StatefulWidget {
   const QueryInspector({super.key});
 
@@ -31,7 +32,7 @@ class _QueryInspectorState extends State<QueryInspector>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -46,47 +47,317 @@ class _QueryInspectorState extends State<QueryInspector>
     final query = controller.selected;
 
     if (query == null) {
-      return const EmptyState(message: 'Select a query to inspect');
+      return EmptyState(
+        message: controller.selectedId == null
+            ? 'Select a query to inspect'
+            : 'This query was removed from the cache.',
+      );
     }
     final theme = DevtoolsTheme.of(context);
 
-    return Column(
-      children: [
-        SizedBox(
-          height: DevtoolsSpacing.tabHeight,
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            indicatorSize: TabBarIndicatorSize.tab,
-            padding: 12.edgeInsetsH,
-            labelPadding: 12.edgeInsetsH,
-            tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'Overview'), Tab(text: 'Data')],
-            labelStyle: theme.text.tab,
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          // The summary scrolls on its own past 45 % of the height, so the
+          // tabs keep room on a short sheet.
+          ConstrainedBox(
+            constraints:
+                BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
+            child: SingleChildScrollView(
+              padding: 12.edgeInsetsA,
+              child: _Summary(query: query, controller: controller),
+            ),
           ),
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _Overview(query: query, controller: controller),
-              Padding(
-                padding: 12.edgeInsetsA,
-                child: Container(
-                  width: double.infinity,
-                  padding: 12.edgeInsetsA,
-                  decoration: BoxDecoration(
-                    color: theme.colors.scrim,
-                    borderRadius: 8.borderRadiusA,
-                  ),
-                  child: JsonViewer(
-                    key: ValueKey(query.id),
-                    data: query.snapshot.state.dataOrNull,
-                    toJson: query.snapshot.options?.toJson,
-                    virtualized: true,
-                  ),
-                ),
+          const Divider(height: 1),
+          SizedBox(
+            height: DevtoolsSpacing.tabHeight,
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              indicatorSize: TabBarIndicatorSize.tab,
+              padding: 12.edgeInsetsH,
+              labelPadding: 12.edgeInsetsH,
+              tabAlignment: TabAlignment.start,
+              tabs: const [
+                Tab(text: 'Data'),
+                Tab(text: 'Options'),
+                Tab(text: 'History'),
+              ],
+              labelStyle: theme.text.tab,
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _DataTab(query: query, controller: controller),
+                _OptionsTab(query: query, defaults: controller.client),
+                _HistoryTab(query: query),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Key, one-line status, error, and the actions.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.query, required this.controller});
+
+  final QueryView query;
+  final QueriesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = query.snapshot;
+    final theme = DevtoolsTheme.of(context);
+    final colors = theme.colors;
+    final error = s.state.errorOrNull;
+    final updatedAt = query.dataUpdatedAt;
+    final observers = s.observerCount;
+    final editable = controller.canEditSelected;
+    final status = query.status.name;
+    final details = [
+      '$observers ${observers == 1 ? 'observer' : 'observers'}',
+      if (updatedAt != null) 'updated ${updatedAt.fmtDateTime()}',
+      if (s.isInfinite) 'infinite',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(query.label, style: theme.text.code),
+        const SizedBox(height: 6),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(
+              text: '${status[0].toUpperCase()}${status.substring(1)}',
+              style: TextStyle(
+                color: queryStatusColor(query.status, colors),
+                fontWeight: FontWeight.w600,
               ),
+            ),
+            TextSpan(text: ' · ${details.join(' · ')}'),
+          ]),
+          style: theme.text.bodyMuted,
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            '$error',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: theme.text.body.copyWith(color: colors.statusError),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            InspectorActionButton(
+              label: 'Invalidate',
+              icon: LucideIcons.circleAlert,
+              accentColor: colors.surfaceStrong,
+              onTap: controller.invalidate,
+            ),
+            if (editable) ...[
+              InspectorActionButton(
+                label: 'Reset',
+                icon: LucideIcons.rotateCcw,
+                accentColor: colors.surfaceStrong,
+                onTap: controller.reset,
+              ),
+              InspectorActionButton(
+                label: 'Remove',
+                icon: LucideIcons.trash2,
+                accentColor: colors.danger,
+                onTap: controller.remove,
+              ),
+              // Debug triggers: one way in, one way out.
+              if (controller.canRestoreSelected)
+                InspectorActionButton(
+                  label: 'Restore',
+                  icon: LucideIcons.undo2,
+                  accentColor: colors.accent,
+                  onTap: controller.restore,
+                )
+              else ...[
+                InspectorActionButton(
+                  label: 'Trigger loading',
+                  icon: LucideIcons.loader,
+                  accentColor: colors.surfaceRaised,
+                  onTap: controller.triggerLoading,
+                ),
+                InspectorActionButton(
+                  label: 'Trigger error',
+                  icon: LucideIcons.circleX,
+                  accentColor: colors.surfaceRaised,
+                  onTap: controller.triggerError,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The cached data, converted only while this tab is shown. JSON data is
+/// editable in place; anything else is read only, with the reason.
+class _DataTab extends StatelessWidget {
+  const _DataTab({required this.query, required this.controller});
+
+  final QueryView query;
+  final QueriesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
+    final data = query.snapshot.state.dataOrNull;
+    final editable =
+        !query.snapshot.isInfinite && data != null && isJsonNative(data);
+    final hint = editable
+        ? 'Tap a value to edit it. Edits change the cache only, not the '
+            'server.'
+        : data == null || query.snapshot.isInfinite
+            ? null
+            : 'Read only: ${data.runtimeType} is not JSON data. Maps, lists '
+                'and primitives can be edited.';
+
+    return Padding(
+      padding: 12.edgeInsetsA,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(hint, style: theme.text.smallMuted),
+            ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: 12.edgeInsetsA,
+              decoration: BoxDecoration(
+                color: theme.colors.scrim,
+                borderRadius: 8.borderRadiusA,
+              ),
+              child: JsonViewer(
+                key: ValueKey(query.id),
+                data: data,
+                toJson: query.snapshot.options?.toJson,
+                virtualized: true,
+                onEditLeaf: editable ? controller.editSelectedData : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Effective options of the last fetch, and the cache timestamps. A value
+/// equal to the client default is greyed and marked "default".
+class _OptionsTab extends StatelessWidget {
+  const _OptionsTab({required this.query, required this.defaults});
+
+  final QueryView query;
+
+  /// The client whose `defaultOptions` the values are compared with.
+  final QoraClient defaults;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = query.snapshot;
+    final o = s.options;
+    final d = defaults.config.defaultOptions;
+    final theme = DevtoolsTheme.of(context);
+    final staleAt = query.staleAt;
+    final updatedAt = query.dataUpdatedAt;
+
+    Widget row(String label, Object? value, Object? byDefault) {
+      final isDefault = value == byDefault;
+      final text = value is Duration ? _duration(value) : '${value ?? '-'}';
+      return InspectorMetaRow(
+        '$label:',
+        isDefault ? '$text (default)' : text,
+        valueColor:
+            isDefault ? theme.colors.textDisabled : theme.colors.textPrimary,
+      );
+    }
+
+    return ListView(
+      padding: 12.edgeInsetsA,
+      children: [
+        InspectorSection(
+          label: 'Options',
+          child: o == null
+              ? Text(
+                  'Known after the first fetch.',
+                  style: theme.text.bodyMuted,
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    row('Stale time', o.staleTime, d.staleTime),
+                    row('GC time', o.gcTime, d.gcTime),
+                    row('Retry count', o.retryCount, d.retryCount),
+                    row('Retry delay', o.retryDelay, d.retryDelay),
+                    row(
+                      'Network mode',
+                      o.networkMode.name,
+                      d.networkMode.name,
+                    ),
+                    row(
+                      'Refetch on window focus',
+                      o.refetchOnWindowFocus,
+                      d.refetchOnWindowFocus,
+                    ),
+                    row(
+                      'Refetch on reconnect',
+                      o.refetchOnReconnect,
+                      d.refetchOnReconnect,
+                    ),
+                    row(
+                      'Refetch interval',
+                      o.refetchInterval,
+                      d.refetchInterval,
+                    ),
+                    row(
+                      'Keep previous data',
+                      o.keepPreviousData,
+                      d.keepPreviousData,
+                    ),
+                    row(
+                      'Structural sharing',
+                      o.structuralSharing,
+                      d.structuralSharing,
+                    ),
+                    row('Enabled', o.enabled, d.enabled),
+                    if (o.providesTags case final tags? when tags.isNotEmpty)
+                      InspectorMetaRow('Tags:', tags.join(', ')),
+                  ],
+                ),
+        ),
+        InspectorSection(
+          label: 'Cache',
+          showDivider: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InspectorMetaRow('Created at:', s.createdAt.fmtDateTime()),
+              if (updatedAt != null)
+                InspectorMetaRow('Data updated at:', updatedAt.fmtDateTime()),
+              if (staleAt != null)
+                InspectorMetaRow('Stale at:', staleAt.fmtDateTime()),
+              InspectorMetaRow('GC time:', _duration(s.gcTime)),
+              if (s.gcAt case final gcAt?)
+                InspectorMetaRow('GC at:', gcAt.fmtDateTime()),
             ],
           ),
         ),
@@ -95,134 +366,33 @@ class _QueryInspectorState extends State<QueryInspector>
   }
 }
 
-class _Overview extends StatelessWidget {
-  const _Overview({required this.query, required this.controller});
+/// The timeline filtered to the selected query.
+class _HistoryTab extends StatelessWidget {
+  const _HistoryTab({required this.query});
 
   final QueryView query;
-  final QueriesController controller;
 
   @override
   Widget build(BuildContext context) {
-    final s = query.snapshot;
-    final dataUpdatedAt = query.dataUpdatedAt;
-    final staleAt = query.staleAt;
-    final error = s.state.errorOrNull;
-    final editable = controller.canEditSelected;
-    final theme = DevtoolsTheme.of(context);
-    final colors = theme.colors;
-
-    return ListView(
-      padding: 12.edgeInsetsA,
-      children: [
-        InspectorSection(
-          label: 'Query key',
-          child: Container(
-            padding: [8, 10].edgeInsetsVH,
-            decoration: BoxDecoration(
-              color: colors.panelSecondary,
-              borderRadius: 4.borderRadiusA,
-            ),
-            child: Text(query.id.key.fmtKey(), style: theme.text.code),
-          ),
-        ),
-        InspectorSection(
-          label: 'Actions',
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              InspectorActionButton(
-                label: 'Invalidate',
-                icon: LucideIcons.circleAlert,
-                accentColor: colors.surfaceStrong,
-                onTap: controller.invalidate,
-              ),
-              if (editable) ...[
-                InspectorActionButton(
-                  label: 'Remove',
-                  icon: LucideIcons.trash2,
-                  accentColor: colors.danger,
-                  onTap: controller.remove,
-                ),
-                InspectorActionButton(
-                  label: 'Mark stale',
-                  icon: LucideIcons.clockArrowDown,
-                  accentColor: colors.statusStale,
-                  onTap: controller.markStale,
-                ),
-                InspectorActionButton(
-                  label: 'Simulate error',
-                  icon: LucideIcons.circleX,
-                  accentColor: colors.warning,
-                  onTap: controller.simulateError,
-                ),
-              ],
-            ],
-          ),
-        ),
-        InspectorSection(
-          label: 'Status',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InspectorMetaRow(
-                'Status:',
-                query.status.name,
-                valueColor: queryStatusColor(query.status, colors),
-              ),
-              InspectorMetaRow(
-                  'State:', '${s.state.runtimeType}'.split('<').first),
-              InspectorMetaRow('Fetch status:', s.fetchStatus.name),
-              InspectorMetaRow('Observers:', '${s.observerCount}'),
-              if (!s.isInfinite)
-                InspectorMetaRow(
-                  'Stale:',
-                  '${s.isStale}',
-                  valueColor:
-                      s.isStale ? colors.statusStale : colors.textDisabled,
-                ),
-              if (s.isInfinite) const InspectorMetaRow('Kind:', 'infinite'),
-              if (error != null)
-                InspectorMetaRow(
-                  'Error:',
-                  '$error',
-                  valueColor: colors.statusError,
-                ),
-            ],
-          ),
-        ),
-        InspectorSection(
-          label: 'Metadata',
-          showDivider: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InspectorMetaRow('Created at:', s.createdAt.fmtDateTime()),
-              if (dataUpdatedAt != null)
-                InspectorMetaRow(
-                    'Data Updated At:', dataUpdatedAt.fmtDateTime()),
-              if (staleAt != null)
-                InspectorMetaRow('Stale at:', staleAt.fmtDateTime()),
-              InspectorMetaRow('GC Time:', _duration(s.gcTime)),
-              if (s.gcAt != null)
-                InspectorMetaRow('GC At:', s.gcAt!.fmtDateTime()),
-              if (s.options != null) ...[
-                InspectorMetaRow(
-                    'Stale Time:', _duration(s.options!.staleTime)),
-                InspectorMetaRow('Retry count:', '${s.options!.retryCount}'),
-                InspectorMetaRow('Network mode:', s.options!.networkMode.name),
-              ],
-            ],
-          ),
-        ),
-      ],
+    final events =
+        context.watchPanel<TimelineNotifier>().eventsFor(query.id.key);
+    if (events.isEmpty) {
+      return const EmptyState(
+        message: 'No events for this query yet. The timeline keeps the last '
+            '200 events.',
+      );
+    }
+    return ListView.separated(
+      itemCount: events.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (_, i) => TimelineEventRow(event: events[i]),
     );
   }
+}
 
-  static String _duration(Duration d) {
-    if (d.inMilliseconds < 1000) return '${d.inMilliseconds}ms';
-    if (d.inSeconds < 120) return '${d.inSeconds}s';
-    if (d.inMinutes < 120) return '${d.inMinutes}min';
-    return '${d.inHours}h';
-  }
+String _duration(Duration d) {
+  if (d.inMilliseconds < 1000) return '${d.inMilliseconds}ms';
+  if (d.inSeconds < 120) return '${d.inSeconds}s';
+  if (d.inMinutes < 120) return '${d.inMinutes}min';
+  return '${d.inHours}h';
 }

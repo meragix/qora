@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
@@ -33,6 +35,7 @@ class JsonViewer extends StatefulWidget {
     this.toJson,
     this.autoExpandDepth = 1,
     this.virtualized = false,
+    this.onEditLeaf,
   });
 
   /// The value to show.
@@ -47,6 +50,11 @@ class JsonViewer extends StatefulWidget {
   /// Whether to render in a lazy list (needs a bounded height).
   final bool virtualized;
 
+  /// Makes leaf values editable: tapping one opens a field, and Enter calls
+  /// this with the leaf's path (map keys and list indexes) and the parsed
+  /// value. Returns why the edit was refused, or `null` once applied.
+  final String? Function(List<Object> path, Object? value)? onEditLeaf;
+
   @override
   State<JsonViewer> createState() => _JsonViewerState();
 }
@@ -56,6 +64,45 @@ class _JsonViewerState extends State<JsonViewer> {
   final _expanded = <String>{};
   final _collapsed = <String>{};
   bool _hovered = false;
+
+  /// Path of the leaf being edited, and why the last submit was refused.
+  List<Object>? _editing;
+  String? _editError;
+  final _editText = TextEditingController();
+
+  @override
+  void dispose() {
+    _editText.dispose();
+    super.dispose();
+  }
+
+  void _startEdit(_Line line) => setState(() {
+        _editing = line.editPath;
+        _editError = null;
+        final raw = line.raw;
+        _editText.text = raw is String ? raw : jsonEncode(raw);
+      });
+
+  void _cancelEdit() => setState(() {
+        _editing = null;
+        _editError = null;
+      });
+
+  void _submitEdit(_Line line) {
+    final Object? value;
+    try {
+      value = parseLeaf(_editText.text, line.raw);
+    } on FormatException {
+      setState(() => _editError = 'Enter a number, true, false, null or a '
+          'quoted string.');
+      return;
+    }
+    final error = widget.onEditLeaf?.call(line.editPath!, value);
+    setState(() {
+      _editError = error;
+      if (error == null) _editing = null;
+    });
+  }
 
   @override
   void initState() {
@@ -68,6 +115,10 @@ class _JsonViewerState extends State<JsonViewer> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.data, widget.data)) {
       _value = toInspectable(widget.data, toJson: widget.toJson);
+      // The open path may now point at another element (a list shrank):
+      // writing the typed text there would edit the wrong value.
+      _editing = null;
+      _editError = null;
     }
   }
 
@@ -95,7 +146,15 @@ class _JsonViewerState extends State<JsonViewer> {
 
   List<_Line> _flatten(DevtoolsColorTokens colors) {
     final lines = <_Line>[];
-    void visit(Object? value, int depth, String? key, String path, bool last) {
+    final editable = widget.onEditLeaf != null;
+    void visit(
+      Object? value,
+      int depth,
+      String? key,
+      String path,
+      bool last,
+      List<Object> segs,
+    ) {
       if (value is Map || value is List) {
         final isList = value is List;
         final length = isList ? value.length : (value as Map).length;
@@ -129,15 +188,15 @@ class _JsonViewerState extends State<JsonViewer> {
         ));
         if (isList) {
           for (var i = 0; i < length; i++) {
-            visit(
-                value[i], depth + 1, '$i', _child(path, '$i'), i == length - 1);
+            visit(value[i], depth + 1, '$i', _child(path, '$i'),
+                i == length - 1, [...segs, i]);
           }
         } else {
           final entries = (value as Map).entries.toList();
           for (var i = 0; i < entries.length; i++) {
             final e = entries[i];
             visit(e.value, depth + 1, '${e.key}', _child(path, '${e.key}'),
-                i == entries.length - 1);
+                i == entries.length - 1, [...segs, '${e.key}']);
           }
         }
         lines.add(_Line.leaf(depth, null, close, colors.jsonPunctuation, last));
@@ -153,10 +212,20 @@ class _JsonViewerState extends State<JsonViewer> {
           ),
         _ => ('$value', colors.jsonString),
       };
-      lines.add(_Line.leaf(depth, key, text, color, last));
+      lines.add(_Line.leaf(
+        depth,
+        key,
+        text,
+        color,
+        last,
+        // JSON has no NaN or Infinity, so they cannot be typed back.
+        editPath:
+            editable && !(value is double && !value.isFinite) ? segs : null,
+        raw: value,
+      ));
     }
 
-    visit(_value, 0, null, '', true);
+    visit(_value, 0, null, '', true, const []);
     return lines;
   }
 
@@ -188,6 +257,49 @@ class _JsonViewerState extends State<JsonViewer> {
       overflow: TextOverflow.ellipsis,
     );
     final path = line.path;
+    final editPath = line.editPath;
+    final Widget leaf;
+    if (editPath != null && listEquals(editPath, _editing)) {
+      leaf = Row(
+        children: [
+          if (line.key != null)
+            Text('${line.key}: ', style: style.copyWith(color: colors.jsonKey)),
+          Expanded(
+            child: TextField(
+              controller: _editText,
+              autofocus: true,
+              style: style.copyWith(color: colors.textPrimary),
+              cursorHeight: 12,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                enabledBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: _editError == null ? colors.accent : colors.danger,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderSide: BorderSide(
+                    color: _editError == null ? colors.accent : colors.danger,
+                  ),
+                ),
+              ),
+              onSubmitted: (_) => _submitEdit(line),
+              onTapOutside: (_) => _cancelEdit(),
+            ),
+          ),
+        ],
+      );
+    } else if (editPath != null) {
+      leaf = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _startEdit(line),
+        child: content,
+      );
+    } else {
+      leaf = content;
+    }
     return SizedBox(
       height: _lineHeight,
       child: Padding(
@@ -213,7 +325,7 @@ class _JsonViewerState extends State<JsonViewer> {
             const SizedBox(width: 2),
             Expanded(
               child: path == null
-                  ? content
+                  ? leaf
                   : GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _toggle(path, line.depth),
@@ -249,6 +361,22 @@ class _JsonViewerState extends State<JsonViewer> {
       child: Stack(
         children: [
           body,
+          // Fixed line heights leave no room under the field: the reason a
+          // submit was refused shows as a banner instead.
+          if (_editError case final error?)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                color: colors.surfaceRaised,
+                child: Text(
+                  error,
+                  style: theme.text.small.copyWith(color: colors.danger),
+                ),
+              ),
+            ),
           if (_value != null && _hovered)
             Positioned(
               top: 0,
@@ -278,8 +406,15 @@ class _JsonViewerState extends State<JsonViewer> {
 
 /// One visible line of the tree.
 class _Line {
-  _Line.leaf(this.depth, this.key, this.text, this.color, this.last)
-      : path = null,
+  _Line.leaf(
+    this.depth,
+    this.key,
+    this.text,
+    this.color,
+    this.last, {
+    this.editPath,
+    this.raw,
+  })  : path = null,
         open = false;
 
   _Line.branch(
@@ -290,7 +425,8 @@ class _Line {
     required this.open,
     required this.last,
     required this.color,
-  });
+  })  : editPath = null,
+        raw = null;
 
   final int depth;
   final String? key;
@@ -301,6 +437,10 @@ class _Line {
   final String? path;
   final bool open;
   final bool last;
+
+  /// Set on editable leaves: where the value sits, and the value itself.
+  final List<Object>? editPath;
+  final Object? raw;
 }
 
 /// The text the copy button puts on the clipboard. Values JSON cannot

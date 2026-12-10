@@ -12,10 +12,13 @@ All notable changes to this project will be documented in this file.
 - Draggable launcher; the panel respects safe areas and the keyboard.
 - Header status chips filter the Queries list; sort by status, update or key.
 - Settings menu: theme (system, light, dark) and hiding inactive queries.
+- Query details: summary line, then Data, Options and History tabs.
+- Edit JSON query data in place; typed models stay read only.
 
 ### Changed
 
 - Labels in sentence case; tabs show their row count.
+- Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
 
 ### Removed
 

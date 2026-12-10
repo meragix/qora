@@ -112,13 +112,6 @@ class QueryView {
   /// The status dot.
   final QueryStatus status;
 
-  /// When the data was last written, or `null` when the query holds no
-  /// data written by a successful fetch or `setQueryData`.
-  DateTime? get updatedAt => switch (snapshot.state) {
-        Success(:final updatedAt) => updatedAt,
-        _ => null,
-      };
-
   /// The normalised key.
   List<dynamic> get key => snapshot.key;
 

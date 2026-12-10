@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 
 /// Runs a callback before the next frame.
@@ -98,9 +99,19 @@ class QueriesController extends ChangeNotifier {
 
   // ── Actions on the selected query ──────────────────────────────────────────
 
-  /// Whether the selected query supports [remove], [markStale] and
-  /// [simulateError]: the core offers them for regular queries only.
+  /// Whether the selected query supports [reset], [remove] and the
+  /// triggers: the core offers them for regular queries only.
   bool get canEditSelected => !(selected?.snapshot.isInfinite ?? true);
+
+  /// Whether the selected query is in a triggered state that [restore] can
+  /// undo.
+  bool get canRestoreSelected => _restorePoints.containsKey(_selectedId);
+
+  // State to restore per query, and the state the trigger applied: when the
+  // query moves on from the applied state (a fetch, setQueryData), the
+  // restore point is stale and is dropped.
+  final _restorePoints =
+      <QueryId, ({QoraState<Object?> saved, QoraState<Object?> applied})>{};
 
   /// Invalidates the selected query: observed, it refetches; unobserved, it
   /// is only marked stale.
@@ -110,18 +121,113 @@ class QueriesController extends ChangeNotifier {
             : client.invalidate(q.key),
       );
 
+  /// Puts the selected query back in `Initial`. A query watched by a
+  /// fetching `watchQuery` then refetches through an invalidation, which
+  /// trackers see; an observe-only or disabled watcher stays on `Initial`.
+  /// A fetch already running is left to land instead of being doubled.
+  void reset() => _act(
+        (q) {
+          _restorePoints.remove(q.id);
+          final fetching = client.debugQuerySnapshot(q.key)?.fetchStatus ==
+              FetchStatus.fetching;
+          client.debugSetQueryState(q.key, const Initial<Object?>());
+          if (!fetching && client.hasActiveWatcher(q.key)) {
+            client.invalidate(q.key);
+          }
+        },
+        regularOnly: true,
+      );
+
   /// Removes the selected query from the cache.
   void remove() => _act((q) => client.removeQuery(q.key), regularOnly: true);
 
-  /// Marks the selected query stale without refetching.
-  void markStale() => _act((q) => client.markStale(q.key), regularOnly: true);
+  /// Shows the selected query as loading, keeping its data, until
+  /// [restore].
+  void triggerLoading() =>
+      _trigger((data) => Loading<Object?>(previousData: data));
 
-  /// Puts the selected query in `Failure`, keeping its data.
-  void simulateError() => _act(
-        (q) => client.debugSetQueryError(
-          q.key,
-          Exception('Simulated error from DevTools'),
+  /// Puts the selected query in `Failure`, keeping its data, until
+  /// [restore].
+  void triggerError() => _trigger(
+        (data) => Failure<Object?>(
+          error: Exception('Triggered from Qora DevTools'),
+          previousData: data,
         ),
+      );
+
+  /// Writes [value] at [path] (map keys and list indexes) in the data of
+  /// the selected query, as a `Success` updated now. Unlike `setQueryData`,
+  /// a pending `markStale` is kept, so the next mount still refetches.
+  ///
+  /// Returns why the edit was refused, or `null` once applied. Only JSON
+  /// data is editable, and the result must still match the query's type.
+  String? editSelectedData(List<Object> path, Object? value) {
+    final q = selected;
+    if (q == null) return 'No query is selected.';
+    if (q.snapshot.isInfinite) return 'Infinite queries cannot be edited.';
+    final live = client.debugQuerySnapshot(q.key);
+    if (live == null) return 'This query was removed from the cache.';
+    final data = live.state.dataOrNull;
+    if (!isJsonNative(data)) {
+      return 'Only JSON data (maps, lists, primitives) can be edited.';
+    }
+    final Object? next;
+    try {
+      next = replaceAt(data, path, value);
+    } on ArgumentError {
+      // A fetch or an edit changed the shape since the field was opened.
+      return 'This value no longer exists; reopen the field.';
+    } on TypeError {
+      return 'The value does not match the type of this list.';
+    }
+    try {
+      client.debugSetQueryState(
+        q.key,
+        Success<Object?>(data: next, updatedAt: DateTime.now()),
+      );
+    } on ArgumentError {
+      // Maps are rebuilt as Map<String, dynamic>, which a query typed with
+      // a narrower map (Map<String, int>) refuses.
+      return "The query's type does not accept the edited data. Typed "
+          'collections such as Map<String, int> cannot be edited.';
+    }
+    _restorePoints.remove(q.id);
+    return null;
+  }
+
+  /// Puts the selected query back in the state it had before the first
+  /// trigger.
+  void restore() {
+    final q = selected;
+    final point = q == null ? null : _restorePoints.remove(q.id);
+    if (q == null || point == null) return;
+    // Rows refresh once per frame: a write may have landed since, and
+    // restoring over it would bring old data back.
+    if (_isLive(q, point.applied)) {
+      client.debugSetQueryState(q.key, point.saved);
+    }
+    notifyListeners();
+  }
+
+  bool _isLive(QueryView q, QoraState<Object?> applied) =>
+      identical(client.debugQuerySnapshot(q.key)?.state, applied);
+
+  void _trigger(QoraState<Object?> Function(Object? data) build) => _act(
+        (q) {
+          // The row may be a frame old; act on the live state.
+          final live = client.debugQuerySnapshot(q.key)?.state;
+          if (live == null) return;
+          // Chained triggers keep the first saved state, so Restore goes
+          // back to the real one.
+          final point = _restorePoints[q.id];
+          final saved = point != null && identical(live, point.applied)
+              ? point.saved
+              : live;
+          client.debugSetQueryState(q.key, build(live.dataOrNull));
+          final applied = client.debugQuerySnapshot(q.key)!.state;
+          _restorePoints[q.id] = (saved: saved, applied: applied);
+          notifyListeners();
+        },
         regularOnly: true,
       );
 
@@ -143,6 +249,7 @@ class QueriesController extends ChangeNotifier {
     _dirty = false;
     if (_disposed) return;
     final next = _read();
+    _dropStaleRestorePoints(next);
     if (_sameRows(_queries, next)) return;
     _queries = next;
     _counts = null;
@@ -165,6 +272,14 @@ class QueriesController extends ChangeNotifier {
       return byAge != 0 ? byAge : a.id.toString().compareTo(b.id.toString());
     });
     return List.unmodifiable(views);
+  }
+
+  void _dropStaleRestorePoints(List<QueryView> rows) {
+    if (_restorePoints.isEmpty) return;
+    final states = {for (final q in rows) q.id: q.snapshot.state};
+    _restorePoints.removeWhere(
+      (id, point) => !identical(states[id], point.applied),
+    );
   }
 
   static bool _sameRows(List<QueryView> a, List<QueryView> b) {

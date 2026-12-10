@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `debugSetQueryState()` sets a query state from debugging tools.
+
+### Deprecated
+
+- `debugSetQueryError()`; use `debugSetQueryState()`.
+
 ## [1.5.0] - 2026-12-10
 
 ### Added
