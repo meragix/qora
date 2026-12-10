@@ -151,6 +151,23 @@ void main() {
     expect(find.textContaining('Buy milk'), findsOneWidget);
   });
 
+  testWidgets('the launcher counts an infinite query loading a page',
+      (tester) async {
+    largeScreen(tester);
+    await tester.pumpWidget(QoraDevtoolsOverlay(
+      client: client,
+      child: const SizedBox.expand(),
+    ));
+    client.updateInfiniteQueryState<int, int>(
+      ['feed'],
+      const InfiniteLoading(),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('1'), findsOneWidget);
+  });
+
   testWidgets('the launcher counts running fetches', (tester) async {
     largeScreen(tester);
     await tester.pumpWidget(QoraDevtoolsOverlay(

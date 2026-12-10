@@ -55,4 +55,24 @@ void main() {
     expect(find.textContaining('nested'), findsOneWidget);
     expect(find.textContaining('slashed'), findsNothing);
   });
+
+  testWidgets('deep nesting fits a narrow panel', (tester) async {
+    Object? data = 'leaf';
+    for (var i = 0; i < 40; i++) {
+      data = {'k$i': data};
+    }
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 300,
+          height: 600,
+          child: JsonViewer(data: data, autoExpandDepth: 50, virtualized: true),
+        ),
+      ),
+    ));
+
+    // Lines 21 to 29 are visible, deeper than the panel width allows.
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('k20'), findsOneWidget);
+  });
 }

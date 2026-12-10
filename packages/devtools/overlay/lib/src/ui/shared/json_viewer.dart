@@ -24,6 +24,10 @@ const _maxStringPreview = 500;
 const _lineHeight = 20.0;
 const _indent = 14.0;
 
+/// Deeper lines keep this indent and show their depth instead, so deep data
+/// never pushes its text out of a narrow panel.
+const _maxIndentDepth = 12;
+
 /// A collapsible tree of any value: maps, lists, primitives, or model
 /// objects converted with [toJson] or their own `toJson()`.
 ///
@@ -165,6 +169,11 @@ class _JsonViewerState extends State<JsonViewer> {
     final content = Text.rich(
       TextSpan(
         children: [
+          if (line.depth > _maxIndentDepth)
+            TextSpan(
+              text: '${line.depth} ',
+              style: style.copyWith(color: _C.chevron_),
+            ),
           if (line.key != null)
             TextSpan(
               text: '${line.key}: ',
@@ -182,7 +191,10 @@ class _JsonViewerState extends State<JsonViewer> {
     return SizedBox(
       height: _lineHeight,
       child: Padding(
-        padding: EdgeInsets.only(left: line.depth * _indent),
+        padding: EdgeInsets.only(
+          left: (line.depth > _maxIndentDepth ? _maxIndentDepth : line.depth) *
+              _indent,
+        ),
         child: Row(
           children: [
             if (path != null)
