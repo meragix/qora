@@ -100,7 +100,7 @@ List<QueryView> arrangeQueries(
         return c != 0 ? c : byKey(a, b);
       },
     QuerySort.updated => (QueryView a, QueryView b) {
-        final ua = a.updatedAt, ub = b.updatedAt;
+        final ua = a.dataUpdatedAt, ub = b.dataUpdatedAt;
         if (ua == null || ub == null) {
           if (ua != ub) return ua == null ? 1 : -1;
           return byKey(a, b);

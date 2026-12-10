@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Draggable launcher; the panel respects safe areas and the keyboard.
 - Header status chips filter the Queries list; sort by status, update or key.
 - Settings menu: theme (system, light, dark) and hiding inactive queries.
+- Query details: summary line, then Data, Options and History tabs.
 
 ### Changed
 

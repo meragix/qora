@@ -27,6 +27,12 @@ class TimelineNotifier extends ChangeNotifier {
         .toList();
   }
 
+  /// Events of the query whose encoded key is [key], newest first.
+  List<TimelineEvent> eventsFor(String key) => [
+        for (final e in _events.reversed)
+          if (e.key == key) e,
+      ];
+
   TimelineNotifier(this._tracker) {
     _events.addAll(_tracker.timelineHistory);
     _sub = _tracker.onTimeline.listen((event) {
