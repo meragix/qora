@@ -511,5 +511,57 @@ void main() {
 
       expect(calls, ['t fetching', 't fetched']);
     });
+
+    test('a fetch invalidate() detached still counts as fetching', () async {
+      final gate = Completer<int>();
+      final statuses = <FetchStatus>[];
+      final status = client.watchFetchStatus(['a']).listen(statuses.add);
+      addTearDown(status.cancel);
+      final fetch =
+          client.fetchQuery<int>(key: ['a'], fetcher: () => gate.future);
+      await pumpEventQueue();
+
+      client.invalidate(['a']);
+      await pumpEventQueue();
+
+      final running = client.debugQuerySnapshot(['a'])!.fetchStatus;
+      expect(running, FetchStatus.fetching);
+      expect(client.isFetchingCount, 1);
+      expect(statuses.last, FetchStatus.fetching);
+
+      gate.complete(1);
+      await fetch;
+      await pumpEventQueue();
+
+      expect(client.debugQuerySnapshot(['a'])!.fetchStatus, FetchStatus.idle);
+      expect(client.isFetchingCount, 0);
+      expect(statuses.last, FetchStatus.idle);
+    });
+
+    test('the fetching count includes infinite queries', () async {
+      final counts = <int>[];
+      final sub = client.fetchingCountStream.listen(counts.add);
+      addTearDown(sub.cancel);
+
+      client.updateInfiniteQueryState<int, int>(
+        ['inf'],
+        const InfiniteLoading(),
+      );
+      expect(client.isFetchingCount, 1);
+
+      client.updateInfiniteQueryState<int, int>(
+        ['inf'],
+        InfiniteSuccess(
+          data: InfiniteData(pages: const [1], pageParams: const [0]),
+          hasNextPage: false,
+          hasPreviousPage: false,
+          updatedAt: DateTime(2026),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(client.isFetchingCount, 0);
+      expect(counts, [1, 0]);
+    });
   });
 }

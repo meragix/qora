@@ -219,6 +219,17 @@ class QoraClient implements MutationTracker {
   /// the old fetch on a fresh, empty one.
   final Expando<int> _inFlightFetches = Expando<int>('inFlightFetches');
 
+  /// Cached entries with a fetch in flight, fetches detached by
+  /// [invalidate] included. Entries leave it when their last fetch settles
+  /// or when they leave the cache.
+  final Set<CacheEntry<dynamic>> _fetchingEntries = Set.identity();
+
+  /// Cached infinite entries loading a first, next or previous page.
+  final Set<InfiniteCacheEntry<dynamic, dynamic>> _fetchingInfinite =
+      Set.identity();
+
+  int _lastFetchingCount = 0;
+
   /// Whether the inactive [entry] may be evicted (LRU, GC timer, sweep, lazy
   /// eviction): not while a fetch runs for it or is paused offline for it.
   bool _isEvictable(List<dynamic> key, CacheEntry<dynamic> entry) =>
@@ -608,14 +619,15 @@ class QoraClient implements MutationTracker {
   /// });
   /// ```
   Stream<FetchStatus> watchFetchStatus(Object key) {
-    final sk = _stringKey(normalizeKey(key));
+    final normalized = normalizeKey(key);
+    final sk = _stringKey(normalized);
 
     StreamSubscription<FetchStatus>? broadcastSub;
     late final StreamController<FetchStatus> localSc;
 
     localSc = StreamController<FetchStatus>(
       onListen: () {
-        localSc.add(_getFetchStatus(sk));
+        localSc.add(_getFetchStatus(normalized, sk));
 
         final bc = _fetchStatusBus.putIfAbsent(
           sk,
@@ -1494,6 +1506,7 @@ class QoraClient implements MutationTracker {
     final removed = _cache.peek(normalized);
     if (removed != null) {
       _removedEntries[removed] = true;
+      _fetchingEntries.remove(removed);
       _cache.remove(normalized);
     } else {
       // Nothing left the cache, so no debug event; onCacheEvict still fires
@@ -1559,6 +1572,8 @@ class QoraClient implements MutationTracker {
     }
     _infiniteCache.clear();
     _pendingRequests.clear();
+    _fetchingEntries.clear();
+    _fetchingInfinite.clear();
     _emitFetchingCount();
     _pausedFetches.clear();
     clearHydrationQueue();
@@ -1581,7 +1596,9 @@ class QoraClient implements MutationTracker {
 
   // ── Fetch observability ───────────────────────────────────────────────────
 
-  /// The number of query requests currently in flight.
+  /// The number of queries with a fetch in flight, infinite queries loading
+  /// a page included. A fetch detached by [invalidate] counts until it
+  /// settles; a fetch paused offline does not count.
   ///
   /// Useful as an initial value for hooks: read this synchronously, then
   /// subscribe to [fetchingCountStream] for reactive updates.
@@ -1589,10 +1606,9 @@ class QoraClient implements MutationTracker {
   /// ```dart
   /// print(client.isFetchingCount); // 0, 1, 2 …
   /// ```
-  int get isFetchingCount => _pendingRequests.length;
+  int get isFetchingCount => _fetchingCount;
 
-  /// Stream that emits the total number of in-flight query requests each time
-  /// the count changes.
+  /// Emits [isFetchingCount] each time it changes.
   ///
   /// Subscribe to this to drive a global loading indicator:
   ///
@@ -1819,7 +1835,7 @@ class QoraClient implements MutationTracker {
     return QueryDebugSnapshot(
       key: List<dynamic>.unmodifiable(key),
       state: entry.state,
-      fetchStatus: _getFetchStatus(_stringKey(key)),
+      fetchStatus: _getFetchStatus(key, _stringKey(key)),
       observerCount: entry.subscriberCount,
       isStale: entry.isStale(
         options?.staleTime ?? config.defaultOptions.staleTime,
@@ -2135,8 +2151,14 @@ class QoraClient implements MutationTracker {
 
   // ── FetchStatus helpers ───────────────────────────────────────────────────
 
-  FetchStatus _getFetchStatus(String sk) {
+  FetchStatus _getFetchStatus(List<dynamic> key, String sk) {
     if (_pendingRequests.containsKey(sk)) return FetchStatus.fetching;
+    // A fetch invalidate() detached from deduplication still runs and will
+    // write its result.
+    final entry = _cache.peek(key);
+    if (entry != null && (_inFlightFetches[entry] ?? 0) > 0) {
+      return FetchStatus.fetching;
+    }
     if (_pausedFetches.containsKey(sk)) return FetchStatus.paused;
     return FetchStatus.idle;
   }
@@ -2146,10 +2168,38 @@ class QoraClient implements MutationTracker {
     _emitCacheEvent(QueryCacheEventType.updated, key);
   }
 
+  int get _fetchingCount => _fetchingEntries.length + _fetchingInfinite.length;
+
+  /// Emits on [fetchingCountStream] when the count changed.
   void _emitFetchingCount() {
-    if (!_fetchingCountBus.isClosed) {
-      _fetchingCountBus.add(_pendingRequests.length);
+    final count = _fetchingCount;
+    if (count == _lastFetchingCount) return;
+    _lastFetchingCount = count;
+    if (!_fetchingCountBus.isClosed) _fetchingCountBus.add(count);
+  }
+
+  static bool _isInfiniteFetching(InfiniteQueryState<dynamic, dynamic> s) =>
+      switch (s) {
+        InfiniteLoading() => true,
+        InfiniteSuccess(
+          :final isFetchingNextPage,
+          :final isFetchingPreviousPage
+        ) =>
+          isFetchingNextPage || isFetchingPreviousPage,
+        _ => false,
+      };
+
+  void _syncInfiniteFetching(
+    List<dynamic> key,
+    InfiniteCacheEntry<dynamic, dynamic> entry,
+  ) {
+    if (_isInfiniteFetching(entry.state) &&
+        identical(_infiniteCache.get(key), entry)) {
+      _fetchingInfinite.add(entry);
+    } else {
+      _fetchingInfinite.remove(entry);
     }
+    _emitFetchingCount();
   }
 
   // ── Tag registry ──────────────────────────────────────────────────────────
@@ -2271,6 +2321,7 @@ class QoraClient implements MutationTracker {
     final seq = ++_fetchSeqCounter;
     final stateAtStart = entry.state;
     _inFlightFetches[entry] = (_inFlightFetches[entry] ?? 0) + 1;
+    _fetchingEntries.add(entry);
     bool isRemoved() => _removedEntries[entry] ?? false;
     bool mayWrite() => !isRemoved() && seq > (_lastWriterSeq[entry] ?? 0);
 
@@ -2287,8 +2338,10 @@ class QoraClient implements MutationTracker {
         if (identical(_cache.peek(key), entry)) _scheduleGC(key);
       }
       if (identical(_pendingRequests[sk], future)) _pendingRequests.remove(sk);
+      if (stillRunning == 0) _fetchingEntries.remove(entry);
       _emitFetchingCount();
       if (!isRemoved() &&
+          stillRunning == 0 &&
           !_pendingRequests.containsKey(sk) &&
           !_pausedFetches.containsKey(sk)) {
         _emitFetchStatus(key, sk, FetchStatus.idle);
@@ -2698,8 +2751,10 @@ class QoraClient implements MutationTracker {
     final entry = InfiniteCacheEntry<TData, TPageParam>(
       state: const InfiniteInitial(),
     );
-    entry.onDebugChange = () =>
-        _emitCacheEvent(QueryCacheEventType.updated, key, isInfinite: true);
+    entry.onDebugChange = () {
+      _syncInfiniteFetching(key, entry);
+      _emitCacheEvent(QueryCacheEventType.updated, key, isInfinite: true);
+    };
     _infiniteCache.set(key, entry);
     _emitCacheEvent(QueryCacheEventType.added, key, isInfinite: true);
     return entry;
@@ -2718,6 +2773,7 @@ class QoraClient implements MutationTracker {
       if (!identical(_infiniteCache.get(key), entry)) return;
       if (!entry.isActive) {
         _infiniteCache.remove(key);
+        _syncInfiniteFetching(key, entry);
         _emitCacheEvent(QueryCacheEventType.removed, key, isInfinite: true);
         _log('GC removed infinite: $key');
       }

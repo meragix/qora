@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An old infinite-query GC timer no longer removes a newer entry after `clearCache()`.
+- A fetch detached by `invalidate()` reports `fetching` until it settles.
+- `isFetchingCount` counts infinite queries; `fetchingCountStream` emits only on change.
 
 ## [1.4.1] - 2026-11-17
 
