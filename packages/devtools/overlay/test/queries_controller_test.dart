@@ -278,6 +278,10 @@ void main() {
     client.setQueryData<int>(['a'], 2);
     controller.restore();
     expect(client.getQueryData<int>(['a']), 2);
+    expect(controller.actionNotice, contains('nothing to restore'));
+
+    controller.invalidate();
+    expect(controller.actionNotice, isNull);
   });
 
   test('a trigger after a same-frame write saves the new state', () async {

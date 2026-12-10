@@ -228,6 +228,14 @@ class _Summary extends StatelessWidget {
             ],
           ],
         ),
+        if (controller.actionNotice case final notice?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              notice,
+              style: theme.text.small.copyWith(color: colors.warning),
+            ),
+          ),
       ],
     );
   }

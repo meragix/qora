@@ -90,8 +90,14 @@ class QueriesController extends ChangeNotifier {
   void select(QueryId id) {
     if (_selectedId == id) return;
     _selectedId = id;
+    _actionNotice = null;
     notifyListeners();
   }
+
+  /// Why the last action on the selected query did nothing, until the next
+  /// action or selection.
+  String? get actionNotice => _actionNotice;
+  String? _actionNotice;
 
   /// Rebuilds the rows now instead of on the next frame. Used by tests.
   @visibleForTesting
@@ -205,6 +211,10 @@ class QueriesController extends ChangeNotifier {
     // restoring over it would bring old data back.
     if (_isLive(q, point.applied)) {
       client.debugSetQueryState(q.key, point.saved);
+      _actionNotice = null;
+    } else {
+      _actionNotice = 'The query changed since the trigger, so there was '
+          'nothing to restore.';
     }
     notifyListeners();
   }
@@ -234,6 +244,10 @@ class QueriesController extends ChangeNotifier {
   void _act(void Function(QueryView q) action, {bool regularOnly = false}) {
     final q = selected;
     if (q == null || (regularOnly && q.snapshot.isInfinite)) return;
+    if (_actionNotice != null) {
+      _actionNotice = null;
+      notifyListeners();
+    }
     action(q);
   }
 
