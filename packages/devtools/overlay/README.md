@@ -44,7 +44,7 @@ void main() {
 }
 ```
 
-`QoraInspector` and `OverlayTracker` are deprecated and will be removed in 0.6.0: drop the tracker from `QoraClient` and use `QoraDevtoolsOverlay(client: ...)`.
+`QoraInspector` and `OverlayTracker` were removed in 0.6.0: drop the tracker from `QoraClient` and use `QoraDevtoolsOverlay(client: ...)`.
 
 ## How it works
 

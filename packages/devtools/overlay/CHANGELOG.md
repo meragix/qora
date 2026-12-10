@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

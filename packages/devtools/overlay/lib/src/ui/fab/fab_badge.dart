@@ -9,12 +9,10 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 class FabBadge extends StatelessWidget {
   const FabBadge({super.key, required this.client});
 
-  final QoraClient? client;
+  final QoraClient client;
 
   @override
   Widget build(BuildContext context) {
-    final client = this.client;
-    if (client == null) return const SizedBox.shrink();
     return StreamBuilder<int>(
       initialData: client.isFetchingCount,
       stream: client.fetchingCountStream,

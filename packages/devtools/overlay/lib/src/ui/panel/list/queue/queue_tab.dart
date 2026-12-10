@@ -18,15 +18,6 @@ class QueueTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final notifier = context.watch<MutationQueueNotifier>();
 
-    if (!notifier.isAvailable) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: EmptyState(
-          message: 'Pass client: to QoraInspector to see the mutation queue.',
-        ),
-      );
-    }
-
     final entries = notifier.entries;
     if (entries.isEmpty) {
       return const Padding(

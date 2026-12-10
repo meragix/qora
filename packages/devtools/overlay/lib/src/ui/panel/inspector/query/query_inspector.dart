@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
@@ -44,9 +43,6 @@ class _QueryInspectorState extends State<QueryInspector>
 
   @override
   Widget build(BuildContext context) {
-    if (context.watch<QoraClient?>() == null) {
-      return const EmptyState(message: 'Select a query to inspect');
-    }
     final controller = context.watch<QueriesController>();
     final query = controller.selected;
 

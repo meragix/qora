@@ -9,11 +9,8 @@ import 'package:qora/qora.dart';
 /// the queue holds, including calls restored by `PersistQoraClient.hydrate()`
 /// before the overlay was mounted.
 class MutationQueueNotifier extends ChangeNotifier {
-  /// Watches [queue]; with `null` (no client passed to the overlay) the tab
-  /// explains how to enable it.
-  MutationQueueNotifier(this._queue) {
-    final queue = _queue;
-    if (queue == null) return;
+  /// Watches [queue].
+  MutationQueueNotifier(MutationQueue queue) {
     _entries = queue.entries;
     _sub = queue.entriesStream.listen((entries) {
       _entries = entries;
@@ -21,13 +18,9 @@ class MutationQueueNotifier extends ChangeNotifier {
     });
   }
 
-  final MutationQueue? _queue;
   StreamSubscription<List<QueuedMutation>>? _sub;
   List<QueuedMutation> _entries = const [];
   String? _selectedId;
-
-  /// Whether the overlay received a client, so the queue can be read.
-  bool get isAvailable => _queue != null;
 
   /// The queued calls, in the order they were made.
   List<QueuedMutation> get entries => _entries;

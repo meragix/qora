@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
@@ -22,9 +21,7 @@ class PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = context.watch<QoraClient?>() == null
-        ? 0
-        : context.watch<QueriesController>().fetchingCount;
+    final activeCount = context.watch<QueriesController>().fetchingCount;
 
     return Container(
       color: DevtoolsColors.background,

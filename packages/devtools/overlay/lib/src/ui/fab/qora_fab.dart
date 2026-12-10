@@ -13,9 +13,9 @@ class QoraFab extends StatelessWidget {
   final VoidCallback onTap;
 
   /// The client whose running fetches the badge counts.
-  final QoraClient? client;
+  final QoraClient client;
 
-  const QoraFab({super.key, required this.onTap, this.client});
+  const QoraFab({super.key, required this.onTap, required this.client});
 
   @override
   Widget build(BuildContext context) {

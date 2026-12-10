@@ -189,72 +189,50 @@ void main() {
     expect(find.text('1'), findsNothing);
   });
 
-  group('deprecated QoraInspector', () {
-    // ignore: deprecated_member_use_from_same_package
-    late OverlayTracker tracker;
-    late QoraClient trackedClient;
+  testWidgets('no action or tab that does nothing is shown', (tester) async {
+    await openPanel(tester);
+    client.setQueryData(const ['todos'], const ['a']);
+    final pending = Completer<void>();
+    final running = MutationController<void, String, void>(
+      mutator: (_) => pending.future,
+      tracker: client,
+      metadata: const {'queryKey': '["todos"]'},
+    );
+    final failing = MutationController<void, String, void>(
+      mutator: (_) async => throw StateError('refused'),
+      tracker: client,
+      metadata: const {'queryKey': '["users"]'},
+    );
+    addTearDown(running.dispose);
+    addTearDown(failing.dispose);
+    unawaited(running.mutate('a'));
+    // 0.3.0 showed Retry on a failed mutation, Pause and Cancel on a
+    // pending one.
+    await tester.runAsync(() => failing.mutate('b').catchError((_) {}));
+    await tester.pumpAndSettle();
 
-    setUp(() {
-      // ignore: deprecated_member_use_from_same_package
-      tracker = OverlayTracker();
-      trackedClient = QoraClient(tracker: tracker);
-    });
-    tearDown(() => trackedClient.dispose());
+    await tester.tap(find.text('todos').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Invalidate'), findsOneWidget);
+    expect(find.text('Refetch'), findsNothing);
+    expect(find.text('Is Invalidated:'), findsNothing);
 
-    Future<void> openInspector(WidgetTester tester, {QoraClient? with_}) async {
-      largeScreen(tester);
-      // ignore: deprecated_member_use_from_same_package
-      await tester.pumpWidget(QoraInspector(
-        tracker: tracker,
-        client: with_,
-        child: const SizedBox.expand(),
-      ));
-      await tester.tap(find.text('Q'));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(find.text('MUTATIONS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('users').first);
+    await tester.pumpAndSettle();
+    expect(find.text('ERROR'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
 
-    testWidgets('without a client, the tabs say how to enable them',
-        (tester) async {
-      await openInspector(tester);
-      expect(find.textContaining('Pass client:'), findsOneWidget);
+    await tester.tap(find.textContaining('todos').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Pause'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('Retry Count'), findsNothing);
 
-      await tester.tap(find.text('QUEUE'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Pass client:'), findsWidgets);
-    });
-
-    testWidgets('no action or tab that does nothing is shown', (tester) async {
-      await openInspector(tester, with_: trackedClient);
-      trackedClient.setQueryData(const ['todos'], const ['a']);
-      tracker.onMutationStarted('m1', '["todos"]', null);
-      tracker.onMutationStarted('m2', '["users"]', null);
-      // 0.3.0 showed Retry on a failed mutation, Pause and Cancel on a
-      // pending one.
-      tracker.onMutationSettled('m2', false, 'refused');
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('todos').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Invalidate'), findsOneWidget);
-      expect(find.text('Refetch'), findsNothing);
-      expect(find.text('Is Invalidated:'), findsNothing);
-
-      await tester.tap(find.text('MUTATIONS'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('users').first);
-      await tester.pumpAndSettle();
-      expect(find.text('MUTATION INSPECTOR'), findsOneWidget);
-      expect(find.text('ERROR'), findsOneWidget);
-      expect(find.text('Retry'), findsNothing);
-
-      await tester.tap(find.textContaining('todos').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Pause'), findsNothing);
-      expect(find.text('Cancel'), findsNothing);
-      expect(find.text('Retry Count'), findsNothing);
-
-      expect(find.text('WIDGET TREE'), findsNothing);
-      expect(find.text('DATA DIFF'), findsNothing);
-    });
+    expect(find.text('WIDGET TREE'), findsNothing);
+    expect(find.text('DATA DIFF'), findsNothing);
+    pending.complete();
+    await tester.pumpAndSettle();
   });
 }

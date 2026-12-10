@@ -15,6 +15,4 @@
 /// ```
 library;
 
-export 'src/data/overlay_tracker.dart' show OverlayTracker;
-export 'src/qora_devtools_overlay_widget.dart'
-    show QoraDevtoolsOverlay, QoraInspector;
+export 'src/qora_devtools_overlay_widget.dart' show QoraDevtoolsOverlay;

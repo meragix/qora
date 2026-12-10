@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
@@ -32,11 +31,6 @@ class _QueriesTabState extends State<QueriesTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (context.watch<QoraClient?>() == null) {
-      return const EmptyState(
-        message: 'Pass client: to the overlay to see the queries.',
-      );
-    }
     final controller = context.watch<QueriesController>();
     final queries = controller.queries;
     final selectedId = controller.selectedId;
