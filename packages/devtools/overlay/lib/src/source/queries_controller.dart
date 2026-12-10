@@ -121,13 +121,19 @@ class QueriesController extends ChangeNotifier {
             : client.invalidate(q.key),
       );
 
-  /// Puts the selected query back in `Initial`. An observed query then
-  /// refetches, so the screen does not stay on `Initial`.
+  /// Puts the selected query back in `Initial`. A query watched by a
+  /// fetching `watchQuery` then refetches through an invalidation, which
+  /// trackers see; an observe-only or disabled watcher stays on `Initial`.
+  /// A fetch already running is left to land instead of being doubled.
   void reset() => _act(
         (q) {
           _restorePoints.remove(q.id);
+          final fetching = client.debugQuerySnapshot(q.key)?.fetchStatus ==
+              FetchStatus.fetching;
           client.debugSetQueryState(q.key, const Initial<Object?>());
-          if (client.hasActiveWatcher(q.key)) client.invalidate(q.key);
+          if (!fetching && client.hasActiveWatcher(q.key)) {
+            client.invalidate(q.key);
+          }
         },
         regularOnly: true,
       );
@@ -150,7 +156,8 @@ class QueriesController extends ChangeNotifier {
       );
 
   /// Writes [value] at [path] (map keys and list indexes) in the data of
-  /// the selected query, as a `Success` updated now, like `setQueryData`.
+  /// the selected query, as a `Success` updated now. Unlike `setQueryData`,
+  /// a pending `markStale` is kept, so the next mount still refetches.
   ///
   /// Returns why the edit was refused, or `null` once applied. Only JSON
   /// data is editable, and the result must still match the query's type.

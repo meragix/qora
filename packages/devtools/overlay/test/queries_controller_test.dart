@@ -307,6 +307,29 @@ void main() {
     expect(client.getQueryData<int>(['a']), 2);
   });
 
+  test('reset during a fetch does not start a second one', () async {
+    var calls = 0;
+    final pending = Completer<int>();
+    final sub = client.watchQuery<int>(
+      key: ['a'],
+      fetcher: () {
+        calls++;
+        return pending.future;
+      },
+    ).listen((_) {});
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    controller.select(row(['a']).id);
+
+    controller.reset();
+    await pumpEventQueue();
+    expect(calls, 1);
+
+    pending.complete(7);
+    await pumpEventQueue();
+    expect(client.getQueryData<int>(['a']), 7);
+  });
+
   test('editing a path that is gone says so', () async {
     client.setQueryData<Map<String, dynamic>>([
       'a'
