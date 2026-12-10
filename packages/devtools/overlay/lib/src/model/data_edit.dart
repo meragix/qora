@@ -2,22 +2,23 @@
 /// number, a string, or maps with string keys and lists of those, nested.
 ///
 /// Typed models are not: an edit would replace the model with a map. The
-/// walk stops after [budget] nodes and answers false, so a huge value is
-/// not walked twice per frame.
-bool isJsonNative(Object? value, {int budget = 20000}) {
+/// walk stops after [budget] nodes or below [maxDepth] levels and answers
+/// false, matching what the explorer shows: past those limits it shows a
+/// `…` marker, and editing that would overwrite the hidden data.
+bool isJsonNative(Object? value, {int budget = 20000, int maxDepth = 64}) {
   var left = budget;
-  bool visit(Object? v) {
-    if (--left < 0) return false;
+  bool visit(Object? v, int depth) {
+    if (--left < 0 || depth > maxDepth) return false;
     return switch (v) {
       null || bool() || num() || String() => true,
-      final List<Object?> list => list.every(visit),
+      final List<Object?> list => list.every((e) => visit(e, depth + 1)),
       final Map<Object?, Object?> map =>
-        map.entries.every((e) => e.key is String && visit(e.value)),
+        map.entries.every((e) => e.key is String && visit(e.value, depth + 1)),
       _ => false,
     };
   }
 
-  return visit(value);
+  return visit(value, 0);
 }
 
 /// A copy of [root] with the value at [path] replaced by [value].

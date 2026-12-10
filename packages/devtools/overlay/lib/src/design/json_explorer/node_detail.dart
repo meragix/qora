@@ -44,6 +44,9 @@ class NodeDetail extends StatelessWidget {
     final path = controller.selectedPath;
     final notice = controller.notice;
     final at = path == null ? null : jsonValueAt(controller.root, path);
+    // The selection is checked against new data on attach; a value not
+    // found here only means the bar shows nothing for it.
+    final found = at?.found ?? false;
     final value = at?.value;
     final isLeaf = value is! Map && value is! List;
     final canEdit = onEdit != null &&
@@ -63,14 +66,23 @@ class NodeDetail extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (notice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4, right: 6),
-              child: Text(
-                notice,
-                style: theme.text.small.copyWith(color: colors.warning),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    notice,
+                    style: theme.text.small.copyWith(color: colors.warning),
+                  ),
+                ),
+                if (path == null)
+                  ExplorerIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Dismiss',
+                    onTap: controller.clearSelection,
+                  ),
+              ],
             ),
-          if (path != null) ...[
+          if (path != null && found) ...[
             Row(
               children: [
                 Expanded(
@@ -225,18 +237,29 @@ class _EditorState extends State<_Editor> {
 
     final Widget input;
     if (original is bool) {
-      input = Row(
-        children: [
-          for (final choice in [true, false])
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                label: Text('$choice', style: theme.text.code),
-                selected: choice == original,
-                onSelected: (_) => _apply(choice),
-              ),
-            ),
-        ],
+      input = CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape):
+              widget.controller.stopEditing,
+        },
+        child: Focus(
+            autofocus: true,
+            child: Row(
+              children: [
+                for (final choice in [true, false])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('$choice', style: theme.text.code),
+                      selected: choice == original,
+                      // Writing the same value would still drop a restore point.
+                      onSelected: (_) => choice == original
+                          ? widget.controller.stopEditing()
+                          : _apply(choice),
+                    ),
+                  ),
+              ],
+            )),
       );
     } else {
       input = CallbackShortcuts(
@@ -251,12 +274,10 @@ class _EditorState extends State<_Editor> {
           autofocus: true,
           minLines: _multiline ? 2 : 1,
           maxLines: _multiline ? 6 : 1,
-          keyboardType: original is num
-              ? const TextInputType.numberWithOptions(
-                  signed: true, decimal: true)
-              : _multiline
-                  ? TextInputType.multiline
-                  : TextInputType.text,
+          // A text keyboard, not a number pad: a number can be replaced by
+          // null or a quoted string, and the iOS pad has no minus key.
+          keyboardType:
+              _multiline ? TextInputType.multiline : TextInputType.text,
           textInputAction:
               _multiline ? TextInputAction.newline : TextInputAction.done,
           onChanged: (text) => widget.controller.draft = text,

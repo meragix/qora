@@ -113,6 +113,58 @@ void main() {
     expect(row('c: 2'), findsOneWidget);
   });
 
+  testWidgets('arrow keys typed in the search field stay in the field',
+      (tester) async {
+    await tester.pumpWidget(host(const JsonExplorer(
+      data: {
+        'user': {'name': 'Ada'},
+      },
+      virtualized: true,
+    )));
+    await tester.enterText(find.byType(TextField), 'ada');
+    await tester.pump();
+    expect(row("['user']['name']"), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(row("['user']['name']"), findsOneWidget);
+  });
+
+  testWidgets('the keyboard reaches and opens ranges', (tester) async {
+    await tester.pumpWidget(host(JsonExplorer(
+      data: [for (var i = 0; i < 250; i++) 'item $i'],
+      virtualized: true,
+    )));
+    await tester.tap(row('[100 … 199]'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(row('[100]  String'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(row('item 100'), findsNothing);
+  });
+
+  testWidgets('a very short area does not overflow', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          height: 90,
+          child: JsonExplorer(
+            data: const {'title': 'Buy milk'},
+            virtualized: true,
+            onEdit: (_, __) => null,
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(row('title'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a leaf is edited from the bar, never by the tap that selects it',
       (tester) async {
     final edits = <(List<Object>, Object?)>[];

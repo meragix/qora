@@ -263,6 +263,7 @@ void main() {
     client.setQueryData<int>(['a'], 2);
     await pumpEventQueue();
     expect(controller.canRestoreSelected, isFalse);
+    expect(controller.actionNotice, contains('changed since the trigger'));
 
     controller.restore();
     expect(client.getQueryData<int>(['a']), 2);

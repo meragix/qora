@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -22,6 +24,9 @@ double jsonRowHeight(TargetPlatform platform) => switch (platform) {
     };
 
 const _indent = 14.0;
+
+/// Search field (32) and its bottom gap (8).
+const _toolbarHeight = 40.0;
 
 /// Deeper rows keep this indent and show their depth instead, so deep data
 /// never pushes its text out of a narrow panel.
@@ -123,6 +128,9 @@ class _JsonExplorerState extends State<JsonExplorer> {
   @override
   void dispose() {
     _controller.removeListener(_onChange);
+    // A controller kept by the parent outlives this widget: let it drop the
+    // converted tree until the next explorer attaches.
+    widget.controller?.detach();
     _ownController?.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -149,8 +157,19 @@ class _JsonExplorerState extends State<JsonExplorer> {
     }
   }
 
-  List<JsonRow> _rows() =>
-      flattenJson(_controller.root, isOpen: _controller.isOpen);
+  // Rows of the last build, reused by keyboard handling and reveal until
+  // the controller changes.
+  List<JsonRow>? _rowsCache;
+  (JsonExplorerController, int)? _rowsKey;
+
+  List<JsonRow> _rows() {
+    final key = (_controller, _controller.revision);
+    if (_rowsCache == null || _rowsKey != key) {
+      _rowsCache = flattenJson(_controller.root, isOpen: _controller.isOpen);
+      _rowsKey = key;
+    }
+    return _rowsCache!;
+  }
 
   /// Scrolls the lazy list so the row [id] is on screen.
   void _reveal(String id) {
@@ -225,7 +244,7 @@ class _JsonExplorerState extends State<JsonExplorer> {
     } else if (key == LogicalKeyboardKey.enter && row != null) {
       if (row.expandable) _controller.toggle(row);
     } else if (key == LogicalKeyboardKey.escape &&
-        _controller.selectedId != null) {
+        (_controller.selectedId != null || _controller.notice != null)) {
       _controller.clearSelection();
     } else {
       return KeyEventResult.ignored;
@@ -279,44 +298,50 @@ class _JsonExplorerState extends State<JsonExplorer> {
       onCopy: _copy,
     );
 
-    Widget layout(double? maxHeight) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize:
-              widget.virtualized ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            if (widget.showToolbar)
-              _Toolbar(
-                controller: controller,
-                searchText: _searchText,
-                searchFocus: _searchFocus,
-                onCopyAll: () => _copy(jsonCopyText(controller.root), 'all'),
-                copiedAll: _copied == 'all',
-              ),
-            if (widget.virtualized) Expanded(child: tree) else tree,
-            if (showDetail)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                // On a short sheet the bar scrolls instead of pushing the
-                // tree out: the tree keeps half of the height.
-                child: maxHeight == null
-                    ? detail
-                    : ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: maxHeight * 0.5),
-                        child: SingleChildScrollView(child: detail),
-                      ),
-              ),
-          ],
-        );
+    // The tree alone holds the key handler: keys typed in the search field
+    // or the editor must reach them, not move the selection.
+    final keyedTree = Focus(focusNode: _focus, onKeyEvent: _onKey, child: tree);
 
-    return Focus(
-      focusNode: _focus,
-      onKeyEvent: _onKey,
-      child: widget.virtualized
-          ? LayoutBuilder(
-              builder: (context, constraints) => layout(constraints.maxHeight),
-            )
-          : layout(null),
-    );
+    Widget layout(double? maxHeight) {
+      // Below this height the toolbar would leave no room for the tree.
+      final toolbar = widget.showToolbar && (maxHeight ?? 96) >= 96;
+      final room = maxHeight == null
+          ? null
+          : math.max(0.0, maxHeight - (toolbar ? _toolbarHeight : 0) - 8);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: widget.virtualized ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          if (toolbar)
+            _Toolbar(
+              controller: controller,
+              searchText: _searchText,
+              searchFocus: _searchFocus,
+              onCopyAll: () => _copy(jsonCopyText(controller.root), 'all'),
+              copiedAll: _copied == 'all',
+            ),
+          if (widget.virtualized) Expanded(child: keyedTree) else keyedTree,
+          if (showDetail)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              // On a short sheet the bar scrolls instead of pushing the
+              // tree out: the tree keeps half of what the toolbar leaves.
+              child: room == null
+                  ? detail
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: room / 2),
+                      child: SingleChildScrollView(child: detail),
+                    ),
+            ),
+        ],
+      );
+    }
+
+    return widget.virtualized
+        ? LayoutBuilder(
+            builder: (context, constraints) => layout(constraints.maxHeight),
+          )
+        : layout(null);
   }
 }
 

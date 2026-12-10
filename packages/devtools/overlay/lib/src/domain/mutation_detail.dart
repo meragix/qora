@@ -4,7 +4,7 @@ import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 ///
 /// Derived from a [MutationEvent] snapshot; exposes computed fields that
 /// the inspector panel renders directly: status badge, raw data for the
-/// JSON viewer, and metadata rows.
+/// JSON explorer, and metadata rows.
 class MutationDetail {
   /// Runtime mutation identifier: stable across retries. Used as widget key
   /// for JSON explorer instances to force a full rebuild on selection change.

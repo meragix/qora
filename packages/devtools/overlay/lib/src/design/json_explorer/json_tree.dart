@@ -123,6 +123,8 @@ List<JsonRow> flattenJson(
       range(container, id, path, depth, 0, count);
       return;
     }
+    // A map has no index: list its entries once, not once per open range.
+    if (container is Map) container = container.entries.toList();
     for (var start = 0; start < count; start += jsonChunkSize) {
       final end = math.min(start + jsonChunkSize, count);
       final chunkId = jsonChunkId(id, start);
@@ -140,8 +142,8 @@ List<JsonRow> flattenJson(
     }
   };
 
-  final count = _count(root);
-  if (count == null || count == 0) {
+  final rootCount = _count(root);
+  if (rootCount == null || rootCount == 0) {
     rows.add(JsonRow(
       id: '',
       kind: switch (root) {
@@ -160,35 +162,55 @@ List<JsonRow> flattenJson(
   return rows;
 }
 
-/// Ids of the nodes whose key or value contains [query] (case ignored), in
+/// A node that matches a search.
+@immutable
+class JsonMatch {
+  /// Creates a match.
+  const JsonMatch(this.id, this.path, this.ancestors);
+
+  /// The node's row id.
+  final String id;
+
+  /// Map keys and list indexes from the root.
+  final List<Object> path;
+
+  /// Ids of the branches and chunks to open for the node to show.
+  final List<String> ancestors;
+}
+
+/// The nodes whose map key or value contains [query] (case ignored), in
 /// display order, and the ids of every branch and chunk to open so they
-/// show.
-({List<String> matches, Set<String> open}) searchJson(
+/// show. List indexes are not matched: searching `1` would hit every
+/// tenth item.
+({List<JsonMatch> matches, Set<String> open}) searchJson(
   Object? root,
   String query,
 ) {
   final needle = query.trim().toLowerCase();
-  final matches = <String>[];
+  final matches = <JsonMatch>[];
   final open = <String>{};
   if (needle.isEmpty) return (matches: matches, open: open);
   final ancestors = <String>[];
+  final path = <Object>[];
 
-  void visit(Object? value, String? label, String id) {
+  void visit(Object? value, Object? key, String id) {
     final count = _count(value);
-    final hit = (label != null && label.toLowerCase().contains(needle)) ||
+    final hit = (key is String && key.toLowerCase().contains(needle)) ||
         (count == null && '$value'.toLowerCase().contains(needle));
     if (hit) {
-      matches.add(id);
+      matches.add(JsonMatch(id, List.unmodifiable(path), List.of(ancestors)));
       open.addAll(ancestors);
     }
     if (count == null || count == 0) return;
     if (id.isNotEmpty) ancestors.add(id);
     final chunked = count > jsonChunkSize;
-    _forEachChild(value, 0, count, (index, key, child) {
+    _forEachChild(value, 0, count, (index, childKey, child) {
       if (chunked) {
         ancestors.add(jsonChunkId(id, index - index % jsonChunkSize));
       }
-      visit(child, '$key', jsonChildId(id, key));
+      path.add(childKey);
+      visit(child, childKey, jsonChildId(id, childKey));
+      path.removeLast();
       if (chunked) ancestors.removeLast();
     });
     if (id.isNotEmpty) ancestors.removeLast();
@@ -218,11 +240,16 @@ List<JsonRow> flattenJson(
 
 /// [path] as Dart index expressions, ready to paste after a variable:
 /// `['items'][2]['title']`.
-String formatJsonPath(List<Object> path) => path
-    .map((s) => s is int
-        ? '[$s]'
-        : "['${'$s'.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$')}']")
-    .join();
+String formatJsonPath(List<Object> path) =>
+    path.map((s) => s is int ? '[$s]' : "['${_escape('$s')}']").join();
+
+String _escape(String s) => s
+    .replaceAll(r'\', r'\\')
+    .replaceAll("'", r"\'")
+    .replaceAll(r'$', r'\$')
+    .replaceAll('\n', r'\n')
+    .replaceAll('\r', r'\r')
+    .replaceAll('\t', r'\t');
 
 /// The text a copy puts on the clipboard: a string as is, anything else as
 /// indented JSON. Values JSON cannot encode, such as `NaN`, are written
@@ -252,6 +279,10 @@ void _forEachChild(
   void Function(int index, Object key, Object? child) f,
 ) {
   switch (container) {
+    case final List<MapEntry<Object?, Object?>> entries:
+      for (var i = start; i < end; i++) {
+        f(i, '${entries[i].key}', entries[i].value);
+      }
     case final List<Object?> list:
       for (var i = start; i < end; i++) {
         f(i, i, list[i]);

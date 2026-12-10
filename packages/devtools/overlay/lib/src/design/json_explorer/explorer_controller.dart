@@ -21,7 +21,7 @@ class JsonExplorerController extends ChangeNotifier {
   bool _expandAll = false;
 
   String _query = '';
-  List<String> _matches = const [];
+  List<JsonMatch> _matches = const [];
   Set<String> _searchOpen = const {};
   int _matchIndex = -1;
 
@@ -32,6 +32,16 @@ class JsonExplorerController extends ChangeNotifier {
   Object? _editOriginal;
   String? _editError;
   String? _notice;
+
+  /// Bumped on every change, so the explorer can cache its rows.
+  int get revision => _revision;
+  int _revision = 0;
+
+  @override
+  void notifyListeners() {
+    _revision++;
+    super.notifyListeners();
+  }
 
   // ── Data ───────────────────────────────────────────────────────────────────
 
@@ -47,6 +57,7 @@ class JsonExplorerController extends ChangeNotifier {
   void attach(Object? root) {
     if (identical(root, _root)) return;
     _root = root;
+    _revision++;
     if (_query.isNotEmpty) _runSearch(keepIndex: true);
     final path = _selectedPath;
     if (path == null) return;
@@ -65,10 +76,23 @@ class JsonExplorerController extends ChangeNotifier {
 
   // ── Expansion ──────────────────────────────────────────────────────────────
 
+  /// Drops the value and the search results while no explorer shows them,
+  /// so a controller kept per query does not hold a converted tree. The
+  /// next [attach] rebuilds them; the search text, selection and draft stay.
+  void detach() {
+    _root = null;
+    _matches = const [];
+    _matchSet = const {};
+    _searchOpen = const {};
+  }
+
   /// Whether the branch or chunk [id], at [depth], shows its children.
+  ///
+  /// A branch the user closed stays closed, even when the search would open
+  /// it; a new search text or stepping to a match inside reopens it.
   bool isOpen(String id, int depth) {
-    if (_searchOpen.contains(id)) return true;
     if (_collapsed.contains(id)) return false;
+    if (_searchOpen.contains(id)) return true;
     if (_expandAll || _expanded.contains(id)) return true;
     return depth < autoExpandDepth;
   }
@@ -79,9 +103,6 @@ class JsonExplorerController extends ChangeNotifier {
     if (row.open) {
       _expanded.remove(row.id);
       _collapsed.add(row.id);
-      // A branch the search opened closes for good, not until the next
-      // keystroke.
-      _searchOpen = {..._searchOpen}..remove(row.id);
     } else {
       _collapsed.remove(row.id);
       _expanded.add(row.id);
@@ -116,8 +137,8 @@ class JsonExplorerController extends ChangeNotifier {
   /// The current search text.
   String get query => _query;
 
-  /// Matching node ids, in display order.
-  List<String> get matches => _matches;
+  /// Matching nodes, in display order.
+  List<JsonMatch> get matches => _matches;
 
   /// Index of the current match in [matches], or -1.
   int get matchIndex => _matchIndex;
@@ -132,6 +153,8 @@ class JsonExplorerController extends ChangeNotifier {
     if (query == _query) return;
     _query = query;
     _runSearch(keepIndex: false);
+    // A new search text is a new intent: it reopens what it needs.
+    _collapsed.removeAll(_searchOpen);
     notifyListeners();
   }
 
@@ -151,7 +174,7 @@ class JsonExplorerController extends ChangeNotifier {
   void _runSearch({required bool keepIndex}) {
     final result = searchJson(_root, _query);
     _matches = result.matches;
-    _matchSet = result.matches.toSet();
+    _matchSet = {for (final m in result.matches) m.id};
     _searchOpen = result.open;
     if (_matches.isEmpty) {
       _matchIndex = -1;
@@ -165,16 +188,12 @@ class JsonExplorerController extends ChangeNotifier {
 
   void _selectMatch() {
     if (_editing) return;
-    final id = _matches[_matchIndex];
-    _selectedId = id;
-    _selectedPath = _pathOfMatch(id);
-  }
-
-  List<Object>? _pathOfMatch(String id) {
-    for (final row in flattenJson(_root, isOpen: isOpen)) {
-      if (row.id == id) return row.path;
-    }
-    return null;
+    final match = _matches[_matchIndex];
+    // Collapse all or a closed branch may hide it: reopen its way.
+    _collapsed.removeAll(match.ancestors);
+    _searchOpen = {..._searchOpen, ...match.ancestors};
+    _selectedId = match.id;
+    _selectedPath = match.path;
   }
 
   // ── Selection ──────────────────────────────────────────────────────────────
@@ -182,23 +201,26 @@ class JsonExplorerController extends ChangeNotifier {
   /// The selected node id.
   String? get selectedId => _selectedId;
 
-  /// Map keys and list indexes of the selected node.
+  /// Map keys and list indexes of the selected node; `null` for a chunk,
+  /// which has no value of its own to show.
   List<Object>? get selectedPath => _selectedPath;
 
   /// Selects [row]. Ignored while editing, so a stray tap cannot drop a
   /// draft.
   void select(JsonRow row) {
-    if (_editing || row.kind == JsonRowKind.chunk) return;
+    if (_editing) return;
     if (_selectedId == row.id) return;
     _selectedId = row.id;
-    _selectedPath = row.path;
+    _selectedPath = row.kind == JsonRowKind.chunk ? null : row.path;
     _notice = null;
     notifyListeners();
   }
 
-  /// Clears the selection and any edit.
+  /// Clears the selection, any edit and the notice: what closing the
+  /// detail bar does.
   void clearSelection() {
     _clearSelection();
+    _notice = null;
     notifyListeners();
   }
 

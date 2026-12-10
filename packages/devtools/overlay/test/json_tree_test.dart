@@ -76,12 +76,30 @@ void main() {
       expect(rows.map((r) => r.label), contains('role'));
     });
 
+    test('list indexes are not matched as keys', () {
+      final data = [for (var i = 0; i < 20; i++) 'x'];
+      expect(searchJson(data, '1').matches, isEmpty);
+    });
+
+    test('opens the range holding a match in a map of more than 100 keys', () {
+      final data = {for (var i = 0; i < 250; i++) 'k$i': i};
+      final result = searchJson(data, 'k150');
+      final match = result.matches.single;
+      expect(match.path, ['k150']);
+      final rows =
+          flattenJson(data, isOpen: (id, _) => result.open.contains(id));
+      expect(rows.where((r) => r.id == match.id), hasLength(1));
+    });
+
     test('opens the range holding a match in a large list', () {
       final data = [for (var i = 0; i < 250; i++) 'item $i'];
       final result = searchJson(data, 'item 150');
       final rows =
           flattenJson(data, isOpen: (id, _) => result.open.contains(id));
-      expect(rows.where((r) => r.id == result.matches.single), hasLength(1));
+      expect(
+        rows.where((r) => r.id == result.matches.single.id),
+        hasLength(1),
+      );
     });
   });
 
@@ -99,6 +117,7 @@ void main() {
   test('a path pastes as Dart index expressions', () {
     expect(formatJsonPath(['items', 2, 'title']), "['items'][2]['title']");
     expect(formatJsonPath([r"it's $x"]), r"['it\'s \$x']");
+    expect(formatJsonPath(['a\nb']), r"['a\nb']");
   });
 
   test('copy writes a string as is and survives NaN', () {
@@ -151,6 +170,55 @@ void main() {
       c.nextMatch();
       c.nextMatch();
       expect(c.selectedPath, ['x', 'name']);
+    });
+
+    test('a match stays reachable after collapse all', () {
+      final c = JsonExplorerController()
+        ..attach({
+          'user': {'name': 'Ada'},
+          'team': {'lead': 'Ada'},
+        });
+      c.search('ada');
+      c.collapseAll();
+
+      c.nextMatch();
+      expect(c.selectedPath, ['team', 'lead']);
+      final rows = flattenJson(c.root, isOpen: c.isOpen);
+      expect(rows.map((r) => r.id), contains(c.selectedId));
+    });
+
+    test('a branch closed during a search stays closed on new data', () {
+      final c = JsonExplorerController()
+        ..attach({
+          'user': {'name': 'Ada'},
+        });
+      c.search('ada');
+      final user = flattenJson(c.root, isOpen: c.isOpen).first;
+      c.toggle(user);
+
+      c.attach({
+        'user': {'name': 'Ada Lovelace'},
+      });
+      expect(c.isOpen(user.id, 0), isFalse);
+    });
+
+    test('a chunk can be selected, without a detail path', () {
+      final c = JsonExplorerController()
+        ..attach([for (var i = 0; i < 250; i++) i]);
+      c.select(flattenJson(c.root, isOpen: c.isOpen).first);
+      expect(c.selectedId, isNotNull);
+      expect(c.selectedPath, isNull);
+    });
+
+    test('closing the bar clears a notice', () {
+      final c = JsonExplorerController()..attach({'a': 1});
+      c.select(_leaf(c, 'a'));
+      c.startEditing('1');
+      c.attach({'b': 1});
+      expect(c.notice, isNotNull);
+
+      c.clearSelection();
+      expect(c.notice, isNull);
     });
 
     test('collapse all closes branches open by default', () {

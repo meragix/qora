@@ -10,6 +10,14 @@ class _Todo {
 
 void main() {
   group('isJsonNative', () {
+    test('refuses data deeper than the viewer shows', () {
+      Object? deep = 1;
+      for (var i = 0; i < 70; i++) {
+        deep = {'k': deep};
+      }
+      expect(isJsonNative(deep), isFalse);
+    });
+
     test('accepts nested JSON data', () {
       expect(
         isJsonNative({

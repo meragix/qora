@@ -198,6 +198,7 @@ class QueriesController extends ChangeNotifier {
           'collections such as Map<String, int> cannot be edited.';
     }
     _restorePoints.remove(q.id);
+    _actionNotice = null;
     return null;
   }
 
@@ -213,8 +214,7 @@ class QueriesController extends ChangeNotifier {
       client.debugSetQueryState(q.key, point.saved);
       _actionNotice = null;
     } else {
-      _actionNotice = 'The query changed since the trigger, so there was '
-          'nothing to restore.';
+      _actionNotice = _changedSinceTrigger;
     }
     notifyListeners();
   }
@@ -291,10 +291,18 @@ class QueriesController extends ChangeNotifier {
   void _dropStaleRestorePoints(List<QueryView> rows) {
     if (_restorePoints.isEmpty) return;
     final states = {for (final q in rows) q.id: q.snapshot.state};
-    _restorePoints.removeWhere(
-      (id, point) => !identical(states[id], point.applied),
-    );
+    _restorePoints.removeWhere((id, point) {
+      final stale = !identical(states[id], point.applied);
+      // The Restore button of the selected query disappears: say why.
+      if (stale && id == _selectedId && states.containsKey(id)) {
+        _actionNotice = _changedSinceTrigger;
+      }
+      return stale;
+    });
   }
+
+  static const _changedSinceTrigger =
+      'The query changed since the trigger, so there is nothing to restore.';
 
   static bool _sameRows(List<QueryView> a, List<QueryView> b) {
     if (a.length != b.length) return false;

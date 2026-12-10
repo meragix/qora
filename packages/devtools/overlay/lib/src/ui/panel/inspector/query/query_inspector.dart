@@ -258,15 +258,23 @@ class _DataTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DevtoolsTheme.of(context);
     final data = query.snapshot.state.dataOrNull;
-    final editable =
-        !query.snapshot.isInfinite && data != null && isJsonNative(data);
+    // A toJson option shows another shape than the cached data: an edit
+    // at a shown path could land on another key, so it is read only.
+    final shaped = query.snapshot.options?.toJson != null;
+    final editable = !query.snapshot.isInfinite &&
+        data != null &&
+        !shaped &&
+        isJsonNative(data);
     final hint = editable
         ? 'Select a value to copy or edit it. Edits change the cache only, '
             'not the server.'
         : data == null || query.snapshot.isInfinite
             ? null
-            : 'Read only: ${data.runtimeType} is not JSON data. Maps, lists '
-                'and primitives can be edited.';
+            : shaped
+                ? 'Read only: shown through the query\'s toJson option.'
+                : 'Read only: ${data.runtimeType} is not JSON data. Add a '
+                    'toJson to its QoraOptions to see its fields; maps, lists '
+                    'and primitives can be edited.';
 
     return Padding(
       padding: 12.edgeInsetsA,

@@ -86,7 +86,7 @@ class QueueInspector extends StatelessWidget {
 
 /// Variables are the objects passed to `mutate`. A JSON round trip calls
 /// `toJson()` at every level (nested models, lists of models), so the JSON
-/// viewer can expand them; without a `toJson()` they show as `toString()`.
+/// explorer can expand them; without a `toJson()` they show as `toString()`.
 Object? _displayable(Object? variables) {
   try {
     return jsonDecode(jsonEncode(variables));

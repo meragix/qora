@@ -140,6 +140,23 @@ void main() {
     expect(find.byTooltip('Edit value'), findsNothing);
   });
 
+  testWidgets('data shown through a toJson option is read only',
+      (tester) async {
+    await mount(tester);
+    await tester.runAsync(
+      () => client.fetchQuery<Map<String, dynamic>>(
+        key: ['shaped'],
+        fetcher: () async => {'raw': 1},
+        options: QoraOptions(toJson: (data) => {'shown': 1}),
+      ),
+    );
+    await openOn(tester, 'shaped');
+
+    expect(inInspector(find.textContaining('toJson')), findsOneWidget);
+    await select(tester, 'shown: ');
+    expect(find.byTooltip('Edit value'), findsNothing);
+  });
+
   testWidgets('a typed collection refuses edits and says why', (tester) async {
     client.setQueryData<Map<String, int>>(['counts'], {'a': 1});
     await mount(tester);
