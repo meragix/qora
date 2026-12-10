@@ -53,6 +53,8 @@ export 'src/cancellation/cancel_token.dart';
 export 'src/client/qora_client.dart';
 export 'src/config/qora_client_config.dart';
 export 'src/config/qora_options.dart';
+export 'src/debug/query_cache_event.dart';
+export 'src/debug/query_debug_snapshot.dart';
 export 'src/infinite/infinite_data.dart';
 export 'src/infinite/infinite_query_observer.dart';
 export 'src/infinite/infinite_query_options.dart';
