@@ -204,13 +204,14 @@ class JsonExplorerController extends ChangeNotifier {
       _matchIndex = -1;
       return;
     }
-    if (!keepIndex) {
+    if (!keepIndex && !_editing) {
       _matchIndex = 0;
       _selectMatch();
-    } else if (_matchIndex < 0 || _matchIndex >= _matches.length) {
-      // New data: keep the selection and what the user closed; only the
-      // counter moves back in range.
-      _matchIndex = 0;
+    } else {
+      // New data, or a search while editing: the selection stays where it
+      // is, so the counter points at it when it is a match, nowhere
+      // otherwise, and Next goes to the first match.
+      _matchIndex = _matches.indexWhere((m) => m.id == _selectedId);
     }
   }
 

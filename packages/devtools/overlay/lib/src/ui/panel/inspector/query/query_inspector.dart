@@ -280,12 +280,13 @@ class _DataTab extends StatelessWidget {
                           'values).',
                     JsonEditLimit.tooDeep =>
                       'Read only: nested deeper than 64 levels.',
-                    JsonEditLimit.typed => _hasNoToJson(data, toJson)
-                        ? 'Read only: ${data.runtimeType} has no toJson(), '
-                            'so it shows as text. Add one, or a toJson '
-                            'option, to see its fields.'
-                        : 'Read only: ${data.runtimeType} is a typed model. '
-                            'Maps, lists and primitives can be edited.',
+                    JsonEditLimit.typed => data is Map || data is Iterable
+                        ? 'Read only: contains values that are not JSON, '
+                            'such as models or dates. Only maps, lists and '
+                            'primitives can be edited.'
+                        : 'Read only: ${data.runtimeType} is not JSON data. '
+                            'If it shows as text, give it a toJson() or a '
+                            'toJson option to see its fields.',
                   };
 
     return Padding(
@@ -461,9 +462,10 @@ String _duration(Duration d) {
   return '${d.inHours}h';
 }
 
-// Per data object, so these run once per value, not once per rebuild.
-final _shapedCache = Expando<bool>('shaped');
-final _textCache = Expando<bool>('shown as text');
+// Per data object and toJson, so a serializer runs once per value, not once
+// per rebuild. Values an Expando cannot hold (records, primitives) are
+// computed each time.
+final _shapedCache = Expando<Map<Function, bool>>('shaped');
 
 bool _isShaped(Object? data, Object? Function(Object?)? toJson) {
   if (toJson == null || data == null) return false;
@@ -475,11 +477,9 @@ bool _isShaped(Object? data, Object? Function(Object?)? toJson) {
     }
   }
 
-  if (data is num || data is String || data is bool) return compute();
-  return _shapedCache[data] ??= compute();
+  if (data is num || data is String || data is bool || data is Record) {
+    return compute();
+  }
+  final byToJson = _shapedCache[data] ??= {};
+  return byToJson[toJson] ??= compute();
 }
-
-/// Whether [data] shows as its `toString()`: no toJson option and no
-/// `toJson()` method of its own.
-bool _hasNoToJson(Object data, Object? Function(Object?)? toJson) =>
-    _textCache[data] ??= toInspectable(data, toJson: toJson) is String;

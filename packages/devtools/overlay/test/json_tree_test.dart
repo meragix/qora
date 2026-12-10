@@ -265,6 +265,19 @@ void main() {
       expect(c.selectedId, isNull);
     });
 
+    test('the counter does not claim a match the selection is not on', () {
+      final c = JsonExplorerController()
+        ..attach({'a': 'x', 'b': 'x', 'c': 'y'});
+      c.search('x');
+      c.nextMatch(); // b
+      c.select(_leaf(c, 'c'));
+
+      c.attach({'a': 'x', 'b': 'z', 'c': 'y'});
+      expect(c.matchIndex, -1);
+      c.nextMatch();
+      expect(c.selectedPath, ['a']);
+    });
+
     test('stepping matches while editing does nothing', () {
       final c = JsonExplorerController()..attach({'a': 'x', 'b': 'x'});
       c.search('x');

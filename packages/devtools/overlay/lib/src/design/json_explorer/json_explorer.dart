@@ -132,6 +132,8 @@ class _JsonExplorerState extends State<JsonExplorer> {
     if (!identical(oldWidget.data, widget.data) ||
         !identical(oldWidget.controller, widget.controller)) {
       _controller.attach(_convert(widget.data), owner: this);
+      // attach may close an edit without notifying.
+      _wasEditing = _controller.editing;
     }
   }
 
@@ -160,7 +162,16 @@ class _JsonExplorerState extends State<JsonExplorer> {
     // Back to the tree after a save or a cancel, so the keyboard keeps
     // working without a click.
     final editing = _controller.editing;
-    if (_wasEditing && !editing) _focus.requestFocus();
+    if (_wasEditing && !editing) {
+      // After the editor is gone, and only if focus did not go elsewhere
+      // (the search field, another widget).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final primary = FocusManager.instance.primaryFocus;
+        if (mounted && (primary == null || primary is FocusScopeNode)) {
+          _focus.requestFocus();
+        }
+      });
+    }
     _wasEditing = editing;
     final selected = _controller.selectedId;
     if (selected != _shownSelection) {
@@ -332,7 +343,10 @@ class _JsonExplorerState extends State<JsonExplorer> {
             ),
           if (widget.virtualized) Expanded(child: keyedTree) else keyedTree,
           // Under 24 px of room the bar would be a sliver: skip it.
-          if (showDetail && (room == null || room >= 24))
+          // Under 24 px of room the bar would be a sliver: skip it, unless
+          // an edit is open (removing it would drop focus and the keyboard,
+          // which grows the area back, in a loop).
+          if (showDetail && (room == null || room >= 24 || controller.editing))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               // On a short sheet the bar scrolls instead of pushing the
@@ -348,24 +362,47 @@ class _JsonExplorerState extends State<JsonExplorer> {
       );
     }
 
-    void focusSearch() {
-      if (_toolbarBuilt) _searchFocus.requestFocus();
-    }
-
     // Above the whole explorer, so it works from the detail bar too; a text
     // field's own Ctrl+F (forward one character on macOS) still wins there.
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): focusSearch,
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            focusSearch,
-      },
-      child: widget.virtualized
-          ? LayoutBuilder(
-              builder: (context, constraints) => layout(constraints.maxHeight),
-            )
-          : layout(null),
+    // Disabled while no search field shows, so the key reaches the app.
+    return Shortcuts(
+      shortcuts: widget.showToolbar
+          ? const {
+              SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+                  _FocusSearchIntent(),
+              SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                  _FocusSearchIntent(),
+            }
+          : const {},
+      child: Actions(
+        actions: {_FocusSearchIntent: _FocusSearchAction(this)},
+        child: widget.virtualized
+            ? LayoutBuilder(
+                builder: (context, constraints) =>
+                    layout(constraints.maxHeight),
+              )
+            : layout(null),
+      ),
     );
+  }
+}
+
+class _FocusSearchIntent extends Intent {
+  const _FocusSearchIntent();
+}
+
+class _FocusSearchAction extends Action<_FocusSearchIntent> {
+  _FocusSearchAction(this._state);
+
+  final _JsonExplorerState _state;
+
+  @override
+  bool isEnabled(_FocusSearchIntent intent) => _state._toolbarBuilt;
+
+  @override
+  Object? invoke(_FocusSearchIntent intent) {
+    _state._searchFocus.requestFocus();
+    return null;
   }
 }
 
@@ -391,6 +428,8 @@ class _Toolbar extends StatelessWidget {
     final colors = theme.colors;
     final matches = controller.matches;
     final hasQuery = controller.query.trim().isNotEmpty;
+    // The selection is pinned while editing.
+    final canStep = matches.isNotEmpty && !controller.editing;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -419,7 +458,9 @@ class _Toolbar extends StatelessWidget {
                   suffixText: hasQuery
                       ? matches.isEmpty
                           ? 'No match'
-                          : '${controller.matchIndex + 1}/${matches.length}'
+                          : controller.matchIndex < 0
+                              ? '${matches.length} found'
+                              : '${controller.matchIndex + 1}/${matches.length}'
                       : null,
                   suffixStyle: theme.text.small.copyWith(
                     color: matches.isEmpty ? colors.danger : colors.textMuted,
@@ -436,12 +477,12 @@ class _Toolbar extends StatelessWidget {
           ExplorerIconButton(
             icon: LucideIcons.chevronUp,
             tooltip: 'Previous match',
-            onTap: matches.isEmpty ? null : controller.previousMatch,
+            onTap: canStep ? controller.previousMatch : null,
           ),
           ExplorerIconButton(
             icon: LucideIcons.chevronDown,
             tooltip: 'Next match',
-            onTap: matches.isEmpty ? null : controller.nextMatch,
+            onTap: canStep ? controller.nextMatch : null,
           ),
           ExplorerIconButton(
             icon: LucideIcons.chevronsUpDown,

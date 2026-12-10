@@ -219,6 +219,103 @@ void main() {
     }
   });
 
+  testWidgets('focus goes back to the tree after cancel', (tester) async {
+    await tester.pumpWidget(host(JsonExplorer(
+      data: const {'n': 1},
+      onEdit: (_, __) => null,
+    )));
+    await tester.tap(row('n: 1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pump();
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'JsonExplorer');
+  });
+
+  testWidgets('a draft dropped by new data leaves the search field focused',
+      (tester) async {
+    final controller = JsonExplorerController();
+    addTearDown(controller.dispose);
+    Widget explorer(Object data) => host(JsonExplorer(
+          data: data,
+          controller: controller,
+          virtualized: true,
+          onEdit: (_, __) => null,
+        ));
+    await tester.pumpWidget(explorer(const {'a': 1}));
+    await tester.tap(row('a: 1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pump();
+
+    await tester.pumpWidget(explorer(const {'a': 2}));
+    await tester.enterText(find.byType(TextField).first, 'x');
+    await tester.pump();
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'JsonExplorer search',
+    );
+  });
+
+  testWidgets('the editor stays when the area gets very short', (tester) async {
+    Widget sized(double height) => MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: height,
+              child: JsonExplorer(
+                data: const {'n': 1},
+                virtualized: true,
+                onEdit: (_, __) => null,
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(sized(300));
+    await tester.tap(row('n: 1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pump();
+
+    await tester.pumpWidget(sized(30));
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('Cmd+F focuses the search, and passes through without one',
+      (tester) async {
+    await tester.pumpWidget(host(const JsonExplorer(
+      data: {'a': 1},
+      virtualized: true,
+    )));
+    await tester.tap(row('a: 1'));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'JsonExplorer search',
+    );
+
+    var outer = 0;
+    await tester.pumpWidget(host(CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
+            outer++,
+      },
+      child: const JsonExplorer(data: {'a': 1}),
+    )));
+    await tester.tap(row('a: 1'));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(outer, 1);
+  });
+
   testWidgets('tapping the current bool writes nothing', (tester) async {
     var edits = 0;
     await tester.pumpWidget(host(JsonExplorer(

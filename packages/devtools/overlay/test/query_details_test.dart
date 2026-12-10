@@ -172,6 +172,36 @@ void main() {
     expect(find.byTooltip('Edit value'), findsOneWidget);
   });
 
+  testWidgets('record data shows read only, with or without toJson',
+      (tester) async {
+    client.setQueryData<(int, String)>(['rec'], (1, 'a'));
+    await mount(tester);
+    await tester.runAsync(
+      () => client.fetchQuery<(int, String)>(
+        key: ['rec2'],
+        fetcher: () async => (2, 'b'),
+        options: QoraOptions(toJson: (data) => data),
+      ),
+    );
+    for (final key in ['rec', 'rec2']) {
+      await openOn(tester, key);
+      expect(tester.takeException(), isNull, reason: key);
+      expect(inInspector(find.textContaining('Read only')), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('a list of models says it holds non-JSON values', (tester) async {
+    client.setQueryData<List<_Todo>>(['todos'], const [_Todo()]);
+    await mount(tester);
+    await openOn(tester, 'todos');
+    expect(
+      inInspector(find.textContaining('contains values that are not JSON')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('large JSON is read only with the real reason', (tester) async {
     client.setQueryData<List<dynamic>>([
       'big'
