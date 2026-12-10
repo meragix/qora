@@ -79,6 +79,53 @@ void main() {
       expect(recorder.timelineHistory.single.key, isNull);
     });
 
+    test('a settle without start is a new call of the same mutation', () {
+      // The core reuses a controller id for each call, and settles without
+      // a start when onMutate throws or an optimistic result shows offline.
+      final recorder = TimelineRecorder()
+        ..onMutationStarted('m', 'posts', {'call': 1})
+        ..onMutationSettled('m', true, 'first')
+        ..onMutationStarted('other', 'k', null)
+        ..onMutationSettled('m', false, 'onMutate failed');
+
+      final call = recorder.mutation('m')!;
+      expect(call.variables, isNull);
+      expect(call.error, 'onMutate failed');
+      expect(call.key, 'posts');
+      expect(call.elapsed, isNull);
+      expect(recorder.mutations.map((m) => m.id), ['other', 'm']);
+      final settle = recorder.timelineHistory.last;
+      expect(settle.key, 'posts');
+      expect(settle.duration, isNull);
+    });
+
+    test('a full history drops a settled call before a running one', () {
+      final recorder = TimelineRecorder(maxEvents: 2)
+        ..onMutationStarted('a', 'k', null)
+        ..onMutationStarted('b', 'k', null)
+        ..onMutationSettled('b', true, null)
+        ..onMutationStarted('c', 'k', null);
+
+      expect(recorder.mutations.map((m) => m.id), ['a', 'c']);
+    });
+
+    test('a running call pushed out of the history keeps key and duration', () {
+      final recorder = TimelineRecorder(maxEvents: 2)
+        ..onMutationStarted('a', 'posts', 1)
+        ..onMutationStarted('b', 'k', null)
+        ..onMutationStarted('c', 'k', null);
+      expect(recorder.mutation('a'), isNull);
+
+      recorder.onMutationSettled('a', true, 'ok');
+
+      final a = recorder.mutation('a')!;
+      expect(a.key, 'posts');
+      expect(a.variables, 1);
+      expect(a.elapsed, isNotNull);
+      expect(recorder.timelineHistory.last.key, 'posts');
+      expect(recorder.timelineHistory.last.duration, isNotNull);
+    });
+
     test('ignores calls after dispose', () {
       final recorder = TimelineRecorder()..onQueryInvalidated('k');
       recorder.dispose();

@@ -12,20 +12,26 @@ import 'package:qora_devtools_overlay/src/model/timeline_event.dart';
 /// It asks for no serialization ([needsSerialization] is `false`): payloads
 /// stay live objects and are converted only when the panel shows them.
 ///
-/// The timeline keeps the last [maxEvents] events, the mutations the last
-/// [maxEvents] calls.
+/// The timeline keeps the last [maxEvents] events. Mutations are kept per
+/// mutation id, which is the id of a mutation controller, reused by each of
+/// its calls: the last [maxEvents] controllers, each with its latest call.
 class TimelineRecorder implements QoraTracker {
-  /// Creates a recorder keeping the last [maxEvents] events and calls.
+  /// Creates a recorder keeping the last [maxEvents] events and mutations.
   TimelineRecorder({this.maxEvents = 200});
 
-  /// How many timeline events, and how many mutation calls, are kept.
+  /// How many timeline events, and how many mutations, are kept.
   final int maxEvents;
 
   final _mutationController = StreamController<MutationView>.broadcast();
   final _timelineController = StreamController<TimelineEvent>.broadcast();
 
-  // Calls by id, oldest first; a settled call keeps its place.
+  // Latest call by mutation id, oldest first. A call keeps its place when
+  // it settles; a new call of the same id moves to the end.
   final _mutations = <String, MutationView>{};
+
+  // Calls started and not settled, outside the [maxEvents] cap: a call
+  // pushed out of [_mutations] still settles with its key and duration.
+  final _running = <String, MutationView>{};
   late final _timelineHistory = ListQueue<TimelineEvent>(maxEvents);
 
   // Start times (ms since epoch) of running fetches, for the durations
@@ -135,12 +141,8 @@ class TimelineRecorder implements QoraTracker {
       variables: variables,
       startedAt: DateTime.now(),
     );
-    _mutations.remove(id);
-    if (_mutations.length >= maxEvents) {
-      _mutations.remove(_mutations.keys.first);
-    }
-    _mutations[id] = call;
-    _mutationController.add(call);
+    _running[id] = call;
+    _put(call, isNew: true);
     _emitTimeline(TimelineEventType.mutationStarted, key, id: id);
   }
 
@@ -148,17 +150,20 @@ class TimelineRecorder implements QoraTracker {
   void onMutationSettled(String id, bool success, Object? result) {
     if (_disposed) return;
     final now = DateTime.now();
-    // A call that started before the recorder was attached, or that left
-    // the history, has no start: it is recorded settled, without a key.
-    final started = _mutations[id];
-    if (started == null && _mutations.length >= maxEvents) {
-      _mutations.remove(_mutations.keys.first);
-    }
+    final started = _running.remove(id);
+    // Without a recorded start, this settle is a call of its own: one that
+    // started before the recorder was attached, failed in onMutate, or
+    // showed an optimistic result offline. Its start, variables and
+    // duration are unknown; the key is the one its controller used last.
     final call = (started ??
-            MutationView(id: id, key: '', startedAt: now, startSeen: false))
+            MutationView(
+              id: id,
+              key: _mutations[id]?.key ?? '',
+              startedAt: now,
+              startSeen: false,
+            ))
         .settle(success: success, result: result, at: now);
-    _mutations[id] = call;
-    _mutationController.add(call);
+    _put(call, isNew: started == null);
     _emitTimeline(
       success
           ? TimelineEventType.mutationSuccess
@@ -167,6 +172,21 @@ class TimelineRecorder implements QoraTracker {
       id: id,
       duration: started == null ? null : call.elapsed!.inMilliseconds,
     );
+  }
+
+  /// Stores [call] as the latest of its id: in place when it updates the
+  /// shown call, at the end when [isNew] or when the id left the history.
+  void _put(MutationView call, {required bool isNew}) {
+    if (isNew) _mutations.remove(call.id);
+    if (!_mutations.containsKey(call.id) && _mutations.length >= maxEvents) {
+      // The oldest settled call goes first, so a running one stays shown.
+      final settled = _mutations.values.where((m) => m.settledAt != null);
+      _mutations.remove(
+        settled.isEmpty ? _mutations.keys.first : settled.first.id,
+      );
+    }
+    _mutations[call.id] = call;
+    _mutationController.add(call);
   }
 
   @override
@@ -184,6 +204,7 @@ class TimelineRecorder implements QoraTracker {
     _mutationController.close();
     _timelineController.close();
     _mutations.clear();
+    _running.clear();
     _timelineHistory.clear();
     _fetchStartMs.clear();
     _seenKeys.clear();

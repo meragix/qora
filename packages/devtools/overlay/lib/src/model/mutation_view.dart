@@ -12,7 +12,7 @@ enum MutationOutcome {
   error,
 }
 
-/// One mutation call, from its start to its result.
+/// The latest call of a mutation, from its start to its result.
 @immutable
 class MutationView {
   /// A call that started at [startedAt].
@@ -27,7 +27,8 @@ class MutationView {
     this.startSeen = true,
   });
 
-  /// The call id, unique per call.
+  /// The mutation id: the id of the mutation controller, shared by all its
+  /// calls.
   final String id;
 
   /// The key the tracker reported; empty when unknown.
@@ -48,9 +49,9 @@ class MutationView {
   /// When it settled, or `null` while pending.
   final DateTime? settledAt;
 
-  /// Whether the start was recorded. A call that started before the
-  /// recorder was attached is first seen settled: [startedAt] is then its
-  /// settle time and [elapsed] is unknown.
+  /// Whether the start was recorded. A call first seen settled (started
+  /// before the recorder was attached, failed in `onMutate`, or optimistic
+  /// offline) has its settle time as [startedAt], and no [elapsed].
   final bool startSeen;
 
   /// The data on success.

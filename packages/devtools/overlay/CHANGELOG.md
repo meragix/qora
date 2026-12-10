@@ -23,7 +23,7 @@ All notable changes to this project will be documented in this file.
 
 - Labels in sentence case; tabs show their row count.
 - Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
-- The Mutations tab keeps the last 200 calls, not 200 events.
+- Mutations tab: one row per mutation with its latest call, the last 200.
 
 ### Removed
 
@@ -33,6 +33,8 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - Timeline filter ignores case on keys; the pause button shows its action.
+- A mutation key that is not JSON no longer breaks the Mutations and Timeline rows.
+- The mutation inspector keeps the variables once the call settles.
 
 ## [0.5.0] - 2026-12-10
 

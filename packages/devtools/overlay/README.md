@@ -52,7 +52,7 @@ void main() {
 
 The Queries tab reads the cache through the debug API of `qora` 1.5 (`debugQuerySnapshots()` and `debugCacheEvents`), so it shows every entry, including `setQueryData`, `initialData`, failed and infinite queries. Hydrated data appears once the app reads its key. It refreshes at most once per frame and does nothing while the panel is closed. Data is converted for display only when opened in the inspector.
 
-The Mutations and Timeline tabs come from a tracker the overlay attaches with `client.addTracker()`, next to any tracker of the app. It keeps the last 200 timeline events and the last 200 mutation calls, and serializes nothing. The Queue tab reads `client.mutationQueue`.
+The Mutations and Timeline tabs come from a tracker the overlay attaches with `client.addTracker()`, next to any tracker of the app. It keeps the last 200 timeline events and the last 200 mutations, each with its latest call, and serializes nothing. The Queue tab reads `client.mutationQueue`.
 
 ## Additional information
 

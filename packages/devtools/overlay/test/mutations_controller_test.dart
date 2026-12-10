@@ -20,6 +20,7 @@ void main() {
   test('shows calls recorded before it was created', () {
     final early = TimelineRecorder()..onMutationStarted('a', 'k', null);
     final c = MutationsController(early);
+    addTearDown(early.dispose);
     addTearDown(c.dispose);
 
     expect(c.mutations.map((m) => m.id), ['a']);
@@ -51,5 +52,19 @@ void main() {
     expect(controller.selectedId, 'a');
     expect(controller.selected, isNull);
     expect(controller.mutations.map((m) => m.id), ['b', 'c']);
+  });
+
+  test('stops listening once disposed', () async {
+    final r = TimelineRecorder();
+    final c = MutationsController(r);
+    var notified = 0;
+    c.addListener(() => notified++);
+    c.dispose();
+
+    r.onMutationStarted('a', 'k', null);
+    await pumpEventQueue();
+
+    expect(notified, 0);
+    r.dispose();
   });
 }

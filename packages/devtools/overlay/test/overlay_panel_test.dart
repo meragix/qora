@@ -230,6 +230,33 @@ void main() {
     );
   });
 
+  testWidgets('a settled mutation keeps its variables; a plain key shows',
+      (tester) async {
+    await openPanel(tester);
+    final save = MutationController<String, Map<String, Object?>, void>(
+      mutator: (_) async => 'saved',
+      tracker: client,
+      // A String queryKey reaches trackers as is, not JSON-encoded.
+      metadata: const {'queryKey': 'createPost'},
+    );
+    addTearDown(save.dispose);
+    await tester.runAsync(() => save.mutate({'title': 'Hello'}));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('createPost').first);
+    await tester.pumpAndSettle();
+    expect(find.text('success'), findsOneWidget);
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('title'), findsWidgets);
+    expect(find.textContaining('Hello'), findsWidgets);
+    expect(find.textContaining('saved'), findsWidgets);
+  });
+
   testWidgets('no action or tab that does nothing is shown', (tester) async {
     await openPanel(tester);
     client.setQueryData(const ['todos'], const ['a']);
