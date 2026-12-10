@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- A light theme that follows the platform brightness.
+
+### Changed
+
+- Labels in sentence case; tabs show their row count.
+
+### Removed
+
+- `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
+- The dependency on `provider`.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

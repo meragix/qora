@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 class PanelSection extends StatelessWidget {
   final String label;
@@ -10,16 +9,17 @@ class PanelSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return Container(
       height: 36,
       padding: 12.edgeInsetsH,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: DevtoolsColors.border)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.colors.border)),
       ),
       alignment: Alignment.centerLeft,
       child: Text(
         label,
-        style: DevtoolsTypography.tab,
+        style: theme.text.tab,
       ),
     );
   }

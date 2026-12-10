@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_row.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/panel_section.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
@@ -16,16 +16,7 @@ class QueueTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationQueueNotifier>();
-
-    if (!notifier.isAvailable) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: EmptyState(
-          message: 'Pass client: to QoraInspector to see the mutation queue.',
-        ),
-      );
-    }
+    final notifier = context.watchPanel<MutationQueueNotifier>();
 
     final entries = notifier.entries;
     if (entries.isEmpty) {

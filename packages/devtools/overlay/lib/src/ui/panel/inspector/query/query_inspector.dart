@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Inspector detail view for the selected query.
@@ -44,15 +42,13 @@ class _QueryInspectorState extends State<QueryInspector>
 
   @override
   Widget build(BuildContext context) {
-    if (context.watch<QoraClient?>() == null) {
-      return const EmptyState(message: 'Select a query to inspect');
-    }
-    final controller = context.watch<QueriesController>();
+    final controller = context.watchPanel<QueriesController>();
     final query = controller.selected;
 
     if (query == null) {
       return const EmptyState(message: 'Select a query to inspect');
     }
+    final theme = DevtoolsTheme.of(context);
 
     return Column(
       children: [
@@ -65,8 +61,8 @@ class _QueryInspectorState extends State<QueryInspector>
             padding: 12.edgeInsetsH,
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DATA')],
-            labelStyle: DevtoolsTypography.tab,
+            tabs: const [Tab(text: 'Overview'), Tab(text: 'Data')],
+            labelStyle: theme.text.tab,
           ),
         ),
         Expanded(
@@ -80,7 +76,7 @@ class _QueryInspectorState extends State<QueryInspector>
                   width: double.infinity,
                   padding: 12.edgeInsetsA,
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .3),
+                    color: theme.colors.scrim,
                     borderRadius: 8.borderRadiusA,
                   ),
                   child: JsonViewer(
@@ -112,23 +108,25 @@ class _Overview extends StatelessWidget {
     final staleAt = query.staleAt;
     final error = s.state.errorOrNull;
     final editable = controller.canEditSelected;
+    final theme = DevtoolsTheme.of(context);
+    final colors = theme.colors;
 
     return ListView(
       padding: 12.edgeInsetsA,
       children: [
         InspectorSection(
-          label: 'QUERY KEY',
+          label: 'Query key',
           child: Container(
             padding: [8, 10].edgeInsetsVH,
             decoration: BoxDecoration(
-              color: DevtoolsColors.panelSecondaryBackground,
+              color: colors.panelSecondary,
               borderRadius: 4.borderRadiusA,
             ),
-            child: Text(query.id.key.fmtKey(), style: DevtoolsTypography.code),
+            child: Text(query.id.key.fmtKey(), style: theme.text.code),
           ),
         ),
         InspectorSection(
-          label: 'ACTIONS',
+          label: 'Actions',
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -136,26 +134,26 @@ class _Overview extends StatelessWidget {
               InspectorActionButton(
                 label: 'Invalidate',
                 icon: LucideIcons.circleAlert,
-                accentColor: DevtoolsColors.zinc700,
+                accentColor: colors.surfaceStrong,
                 onTap: controller.invalidate,
               ),
               if (editable) ...[
                 InspectorActionButton(
                   label: 'Remove',
                   icon: LucideIcons.trash2,
-                  accentColor: const Color(0xFFB91C1C),
+                  accentColor: colors.danger,
                   onTap: controller.remove,
                 ),
                 InspectorActionButton(
-                  label: 'Mark Stale',
+                  label: 'Mark stale',
                   icon: LucideIcons.clockArrowDown,
-                  accentColor: const Color(0xFFB45309),
+                  accentColor: colors.statusStale,
                   onTap: controller.markStale,
                 ),
                 InspectorActionButton(
-                  label: 'Simulate Error',
+                  label: 'Simulate error',
                   icon: LucideIcons.circleX,
-                  accentColor: const Color(0xFFC2410C),
+                  accentColor: colors.warning,
                   onTap: controller.simulateError,
                 ),
               ],
@@ -163,57 +161,56 @@ class _Overview extends StatelessWidget {
           ),
         ),
         InspectorSection(
-          label: 'STATUS',
+          label: 'Status',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               InspectorMetaRow(
                 'Status:',
                 query.status.name,
-                valueColor: queryStatusColor(query.status),
+                valueColor: queryStatusColor(query.status, colors),
               ),
               InspectorMetaRow(
                   'State:', '${s.state.runtimeType}'.split('<').first),
-              InspectorMetaRow('Fetch Status:', s.fetchStatus.name),
+              InspectorMetaRow('Fetch status:', s.fetchStatus.name),
               InspectorMetaRow('Observers:', '${s.observerCount}'),
               if (!s.isInfinite)
                 InspectorMetaRow(
-                  'Is Stale:',
+                  'Stale:',
                   '${s.isStale}',
-                  valueColor: s.isStale
-                      ? DevtoolsColors.statusStale
-                      : DevtoolsColors.textDisabled,
+                  valueColor:
+                      s.isStale ? colors.statusStale : colors.textDisabled,
                 ),
               if (s.isInfinite) const InspectorMetaRow('Kind:', 'infinite'),
               if (error != null)
                 InspectorMetaRow(
                   'Error:',
                   '$error',
-                  valueColor: DevtoolsColors.statusError,
+                  valueColor: colors.statusError,
                 ),
             ],
           ),
         ),
         InspectorSection(
-          label: 'METADATA',
+          label: 'Metadata',
           showDivider: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InspectorMetaRow('Created At:', s.createdAt.fmtDateTime()),
+              InspectorMetaRow('Created at:', s.createdAt.fmtDateTime()),
               if (dataUpdatedAt != null)
                 InspectorMetaRow(
                     'Data Updated At:', dataUpdatedAt.fmtDateTime()),
               if (staleAt != null)
-                InspectorMetaRow('Stale At:', staleAt.fmtDateTime()),
+                InspectorMetaRow('Stale at:', staleAt.fmtDateTime()),
               InspectorMetaRow('GC Time:', _duration(s.gcTime)),
               if (s.gcAt != null)
                 InspectorMetaRow('GC At:', s.gcAt!.fmtDateTime()),
               if (s.options != null) ...[
                 InspectorMetaRow(
                     'Stale Time:', _duration(s.options!.staleTime)),
-                InspectorMetaRow('Retry Count:', '${s.options!.retryCount}'),
-                InspectorMetaRow('Network Mode:', s.options!.networkMode.name),
+                InspectorMetaRow('Retry count:', '${s.options!.retryCount}'),
+                InspectorMetaRow('Network mode:', s.options!.networkMode.name),
               ],
             ],
           ),

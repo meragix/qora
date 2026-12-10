@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_status_color.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// One call of the mutation queue: key, status, attempts, scope, and the
 /// last error when an attempt failed.
@@ -21,17 +20,18 @@ class QueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = queueStatusColor(entry.status);
+    final theme = DevtoolsTheme.of(context);
+    final color = queueStatusColor(entry.status, theme.colors);
     final error = entry.lastError;
     return InkWell(
       onTap: onTap,
-      hoverColor: DevtoolsColors.rowHover,
+      hoverColor: theme.colors.rowHover,
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? DevtoolsColors.rowSelected : Colors.transparent,
+          color: isSelected ? theme.colors.rowSelected : Colors.transparent,
           border: Border(
             left: isSelected
-                ? const BorderSide(color: DevtoolsColors.accent, width: 2)
+                ? BorderSide(color: theme.colors.accent, width: 2)
                 : BorderSide.none,
           ),
         ),
@@ -54,7 +54,7 @@ class QueueRow extends StatelessWidget {
                     entry.key,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DevtoolsTypography.queryKey,
+                    style: theme.text.queryKey,
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -66,7 +66,7 @@ class QueueRow extends StatelessWidget {
                     ].join('  ·  '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DevtoolsTypography.queryMeta,
+                    style: theme.text.queryMeta,
                   ),
                   if (error != null) ...[
                     const SizedBox(height: 2),
@@ -74,8 +74,8 @@ class QueueRow extends StatelessWidget {
                       '$error',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: DevtoolsTypography.queryMeta
-                          .copyWith(color: DevtoolsColors.red400),
+                      style: theme.text.queryMeta
+                          .copyWith(color: theme.colors.danger),
                     ),
                   ],
                 ],

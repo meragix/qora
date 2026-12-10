@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Colour of each [QueryStatus] dot.
-Color queryStatusColor(QueryStatus status) => switch (status) {
-      QueryStatus.fetching => DevtoolsColors.statusFetching,
-      QueryStatus.paused => DevtoolsColors.purple400,
-      QueryStatus.error => DevtoolsColors.statusError,
-      QueryStatus.inactive => DevtoolsColors.statusIdle,
-      QueryStatus.stale => DevtoolsColors.statusStale,
-      QueryStatus.fresh => DevtoolsColors.statusFresh,
+Color queryStatusColor(QueryStatus status, DevtoolsColorTokens colors) =>
+    switch (status) {
+      QueryStatus.fetching => colors.statusFetching,
+      QueryStatus.paused => colors.statusPaused,
+      QueryStatus.error => colors.statusError,
+      QueryStatus.inactive => colors.statusInactive,
+      QueryStatus.stale => colors.statusStale,
+      QueryStatus.fresh => colors.statusFresh,
     };
 
 class QueryRow extends StatelessWidget {
@@ -32,15 +32,16 @@ class QueryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return InkWell(
       onTap: onTap,
-      hoverColor: DevtoolsColors.rowHover,
+      hoverColor: theme.colors.rowHover,
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? DevtoolsColors.rowSelected : Colors.transparent,
+          color: isSelected ? theme.colors.rowSelected : Colors.transparent,
           border: Border(
             left: isSelected
-                ? BorderSide(color: DevtoolsColors.accent, width: 2)
+                ? BorderSide(color: theme.colors.accent, width: 2)
                 : BorderSide.none,
           ),
         ),
@@ -55,7 +56,7 @@ class QueryRow extends StatelessWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: queryStatusColor(query.status),
+                  color: queryStatusColor(query.status, theme.colors),
                   shape: BoxShape.circle,
                 ),
               ),
@@ -69,7 +70,7 @@ class QueryRow extends StatelessWidget {
                     query.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DevtoolsTypography.queryKey,
+                    style: theme.text.queryKey,
                   ),
                   const SizedBox(height: 4),
                   Wrap(
@@ -106,13 +107,13 @@ class _StaleIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = context.watch<PanelClock>().value;
+    final now = context.watchPanel<PanelClock>().value;
     final left = staleAt.difference(now).inMilliseconds;
     return _MetaChip(
       label: 'stale: ',
       value: left > 0 ? left.fmtQueryTime() : 'now',
       icon: LucideIcons.clock,
-      color: left <= 0 ? DevtoolsColors.orange400 : null,
+      color: left <= 0 ? DevtoolsTheme.of(context).colors.warning : null,
     );
   }
 }
@@ -132,20 +133,21 @@ class _MetaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: DevtoolsColors.textDisabled),
+        Icon(icon, size: 13, color: theme.colors.textDisabled),
         const SizedBox(width: 3),
         Text.rich(
           TextSpan(
-            style: DevtoolsTypography.queryMeta,
+            style: theme.text.queryMeta,
             children: [
               TextSpan(text: label),
               TextSpan(
                 text: value,
-                style: DevtoolsTypography.queryMeta.copyWith(
-                  color: color ?? DevtoolsColors.textDisabled,
+                style: theme.text.queryMeta.copyWith(
+                  color: color ?? theme.colors.textDisabled,
                 ),
               ),
             ],

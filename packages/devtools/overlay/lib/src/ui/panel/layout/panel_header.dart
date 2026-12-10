@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
-import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 class PanelHeader extends StatelessWidget {
   final VoidCallback onClose;
@@ -22,29 +20,28 @@ class PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = context.watch<QoraClient?>() == null
-        ? 0
-        : context.watch<QueriesController>().fetchingCount;
+    final activeCount = context.watchPanel<QueriesController>().fetchingCount;
+    final theme = DevtoolsTheme.of(context);
 
     return Container(
-      color: DevtoolsColors.background,
+      color: theme.colors.background,
       height: DevtoolsSpacing.panelHeaderHeight,
       padding: 16.edgeInsetsH,
       child: Row(
         children: [
           // Logo Q
-          const Text(
+          Text(
             'Q',
             style: TextStyle(
-              color: DevtoolsColors.accent,
+              color: theme.colors.accent,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(width: 8),
-          const Text(
-            'Qora Devtools',
-            style: DevtoolsTypography.sectionTitle,
+          Text(
+            'Qora',
+            style: theme.text.sectionTitle,
           ),
           const SizedBox(width: 8),
           // Number of fetches running
@@ -52,13 +49,13 @@ class PanelHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: DevtoolsColors.accent.withValues(alpha: .1),
+                color: theme.colors.accent.withValues(alpha: .1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                '$activeCount fetching',
-                style: DevtoolsTypography.smallMuted
-                    .copyWith(fontWeight: FontWeight.w500),
+                'Fetching $activeCount',
+                style:
+                    theme.text.smallMuted.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
           const Spacer(),

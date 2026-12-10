@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Coloured pill badge displaying a mutation or query status string.
 ///
 /// Supported status values and their colours:
 ///
-/// | Status      | Background          | Text                |
-/// |-------------|---------------------|---------------------|
-/// | `success`   | dark green          | green               |
-/// | `error`     | dark red            | red                 |
-/// | `pending`   | dark blue           | blue                |
-/// | _(other)_   | slate               | slate               |
+/// | Status      | Color                              |
+/// |-------------|------------------------------------|
+/// | `success`   | [DevtoolsColorTokens.success]      |
+/// | `error`     | [DevtoolsColorTokens.danger]       |
+/// | `pending`   | [DevtoolsColorTokens.statusFetching] |
+/// | _(other)_   | [DevtoolsColorTokens.statusInactive] |
+///
+/// The background is the same color, translucent, so the pill reads on both
+/// themes.
 class StatusBadge extends StatelessWidget {
   final String status;
 
@@ -17,12 +21,14 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = switch (status) {
-      'success' => (const Color(0xFF14532D), const Color(0xFF22C55E)),
-      'error' => (const Color(0xFF450A0A), const Color(0xFFEF4444)),
-      'pending' => (const Color(0xFF1E3A5F), const Color(0xFF3B82F6)),
-      _ => (const Color(0xFF1E293B), const Color(0xFF64748B)),
+    final colors = DevtoolsTheme.of(context).colors;
+    final fg = switch (status) {
+      'success' => colors.success,
+      'error' => colors.danger,
+      'pending' => colors.statusFetching,
+      _ => colors.statusInactive,
     };
+    final bg = fg.withValues(alpha: .15);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -31,7 +37,7 @@ class StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        status.toUpperCase(),
+        status,
         style: TextStyle(
           color: fg,
           fontSize: 10,

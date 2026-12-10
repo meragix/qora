@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/status_badge.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Inspector detail view for a selected mutation.
@@ -40,14 +39,15 @@ class _MutationInspectorState extends State<MutationInspector>
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationInspectorNotifier>();
+    final notifier = context.watchPanel<MutationInspectorNotifier>();
     final detail = notifier.detail;
+    final theme = DevtoolsTheme.of(context);
 
     if (detail == null) {
-      return const Center(
+      return Center(
         child: Text(
           'Select a mutation to inspect',
-          style: TextStyle(color: DevtoolsColors.textMuted, fontSize: 13),
+          style: TextStyle(color: theme.colors.textMuted, fontSize: 13),
         ),
       );
     }
@@ -64,8 +64,8 @@ class _MutationInspectorState extends State<MutationInspector>
             padding: 12.edgeInsetsH,
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
-            tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DETAILS')],
-            labelStyle: DevtoolsTypography.tab,
+            tabs: const [Tab(text: 'Overview'), Tab(text: 'Details')],
+            labelStyle: theme.text.tab,
           ),
         ),
 
@@ -81,28 +81,28 @@ class _MutationInspectorState extends State<MutationInspector>
                   // MUTATION KEY
                   if (detail.key != null && detail.key!.isNotEmpty)
                     InspectorSection(
-                      label: 'MUTATION KEY',
+                      label: 'Mutation key',
                       child: Container(
                         padding: [8, 10].edgeInsetsVH,
                         decoration: BoxDecoration(
-                          color: DevtoolsColors.panelSecondaryBackground,
+                          color: theme.colors.panelSecondary,
                           borderRadius: 4.borderRadiusA,
                         ),
                         child: Text(
                           detail.key!.fmtKey(),
-                          style: DevtoolsTypography.code,
+                          style: theme.text.code,
                         ),
                       ),
                     ),
                   // STATUS
                   InspectorSection(
-                    label: 'STATUS',
+                    label: 'Status',
                     child: StatusBadge(status: detail.status),
                   ),
 
                   // METADATA
                   InspectorSection(
-                    label: 'METADATA',
+                    label: 'Metadata',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -112,7 +112,8 @@ class _MutationInspectorState extends State<MutationInspector>
                           InspectorMetaRow(
                               'Updated At', detail.updatedAt!.fmtDateTime()),
                         if (detail.elapsedMs != null)
-                          InspectorMetaRow('Duration', '${detail.elapsedMs}ms'),
+                          InspectorMetaRow(
+                              'Duration:', '${detail.elapsedMs}ms'),
                       ],
                     ),
                   ),
@@ -125,7 +126,7 @@ class _MutationInspectorState extends State<MutationInspector>
                 children: [
                   // VARIABLES
                   InspectorSection(
-                    label: 'VARIABLES',
+                    label: 'Variables',
                     child: JsonViewer(
                       key: ValueKey('${detail.id}_vars'),
                       data: detail.variables,
@@ -135,7 +136,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // DATA: server response on success
                   if (detail.data != null)
                     InspectorSection(
-                      label: 'DATA',
+                      label: 'Data',
                       child: JsonViewer(
                         key: ValueKey('${detail.id}_data'),
                         data: detail.data,
@@ -145,7 +146,7 @@ class _MutationInspectorState extends State<MutationInspector>
                   // ERROR: on failure
                   if (detail.error != null)
                     InspectorSection(
-                      label: 'ERROR',
+                      label: 'Error',
                       child: JsonViewer(
                         key: ValueKey('${detail.id}_error'),
                         data: detail.error,

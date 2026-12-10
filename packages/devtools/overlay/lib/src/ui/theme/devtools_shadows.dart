@@ -1,21 +1,24 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
-class DevtoolsShadows {
-  const DevtoolsShadows();
-
-  static List<BoxShadow> get panel => [
+/// Shadows of the overlay, built from the theme so a light theme gets a
+/// lighter shadow.
+abstract final class DevtoolsShadows {
+  /// The panel shadow.
+  static List<BoxShadow> panel(DevtoolsColorTokens colors) => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: .4),
+          color: colors.shadow,
           blurRadius: 12,
           offset: const Offset(0, 4),
-        )
+        ),
       ];
 
-  static List<BoxShadow> get fab => [
+  /// The launcher shadow: half the panel shadow, since the button is small.
+  static List<BoxShadow> fab(DevtoolsColorTokens colors) => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: .2),
+          color: colors.shadow.withValues(alpha: colors.shadow.a / 2),
           blurRadius: 8,
           offset: const Offset(0, 4),
-        )
+        ),
       ];
 }

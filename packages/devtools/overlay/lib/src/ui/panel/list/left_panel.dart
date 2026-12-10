@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
+import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/mutations/mutations_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_tab.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 class LeftPanel extends StatefulWidget {
@@ -60,11 +64,11 @@ class _LeftPanelState extends State<LeftPanel>
             controller: _tabController,
             indicatorSize: TabBarIndicatorSize.tab,
             tabs: const [
-              Tab(text: 'QUERIES'),
-              Tab(text: 'MUTATIONS'),
-              Tab(text: 'QUEUE'),
+              Tab(child: _QueriesTabLabel()),
+              Tab(child: _MutationsTabLabel()),
+              Tab(child: _QueueTabLabel()),
             ],
-            labelStyle: DevtoolsTypography.tab,
+            labelStyle: DevtoolsTheme.of(context).text.tab,
           ),
         ),
         Expanded(
@@ -80,4 +84,31 @@ class _LeftPanelState extends State<LeftPanel>
       ],
     );
   }
+}
+
+// Each label watches only its own source, so a cache event rebuilds one
+// label and not the whole tab bar.
+
+class _QueriesTabLabel extends StatelessWidget {
+  const _QueriesTabLabel();
+
+  @override
+  Widget build(BuildContext context) => Text(
+      'Queries (${context.watchPanel<QueriesController>().queries.length})');
+}
+
+class _MutationsTabLabel extends StatelessWidget {
+  const _MutationsTabLabel();
+
+  @override
+  Widget build(BuildContext context) => Text(
+      'Mutations (${context.watchPanel<MutationsNotifier>().mutations.length})');
+}
+
+class _QueueTabLabel extends StatelessWidget {
+  const _QueueTabLabel();
+
+  @override
+  Widget build(BuildContext context) => Text(
+      'Queue (${context.watchPanel<MutationQueueNotifier>().entries.length})');
 }

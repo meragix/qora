@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Generic empty-state message widget.
 class EmptyState extends StatelessWidget {
@@ -14,6 +14,8 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(child: Text(message, style: DevtoolsTypography.bodyMuted));
+    return Center(
+      child: Text(message, style: DevtoolsTheme.of(context).text.bodyMuted),
+    );
   }
 }

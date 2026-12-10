@@ -1,15 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_status_color.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Details of the selected call of the mutation queue.
@@ -18,7 +17,7 @@ class QueueInspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationQueueNotifier>();
+    final notifier = context.watchPanel<MutationQueueNotifier>();
     final entry = notifier.selected;
 
     if (entry == null) {
@@ -32,46 +31,46 @@ class QueueInspector extends StatelessWidget {
     }
 
     final error = entry.lastError;
+    final theme = DevtoolsTheme.of(context);
     return ListView(
       padding: 12.edgeInsetsA,
       children: [
         InspectorSection(
-          label: 'MUTATION KEY',
-          child: Text(entry.key, style: DevtoolsTypography.code),
+          label: 'Mutation key',
+          child: Text(entry.key, style: theme.text.code),
         ),
         InspectorSection(
-          label: 'STATUS',
+          label: 'Status',
           child: Text(
-            entry.status.name.toUpperCase(),
-            style: DevtoolsTypography.code.copyWith(
-              color: queueStatusColor(entry.status),
+            entry.status.name,
+            style: theme.text.code.copyWith(
+              color: queueStatusColor(entry.status, theme.colors),
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
         InspectorSection(
-          label: 'METADATA',
+          label: 'Metadata',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InspectorMetaRow('Mutation Id:', entry.mutationId),
+              InspectorMetaRow('Mutation ID:', entry.mutationId),
               InspectorMetaRow('Scope:', entry.scope ?? 'none (global lane)'),
-              InspectorMetaRow('Enqueued At:', entry.enqueuedAt.fmtDateTime()),
+              InspectorMetaRow('Enqueued at:', entry.enqueuedAt.fmtDateTime()),
               InspectorMetaRow('Attempts:', '${entry.attempts}'),
             ],
           ),
         ),
         if (error != null)
           InspectorSection(
-            label: 'LAST ERROR',
+            label: 'Last error',
             child: SelectableText(
               '$error',
-              style: DevtoolsTypography.code
-                  .copyWith(color: DevtoolsColors.red400),
+              style: theme.text.code.copyWith(color: theme.colors.danger),
             ),
           ),
         InspectorSection(
-          label: 'VARIABLES',
+          label: 'Variables',
           showDivider: false,
           child: JsonViewer(
             key: ValueKey('${entry.mutationId}_vars'),

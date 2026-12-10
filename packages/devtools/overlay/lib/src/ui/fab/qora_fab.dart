@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/fab_badge.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_shadows.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 
@@ -13,12 +13,13 @@ class QoraFab extends StatelessWidget {
   final VoidCallback onTap;
 
   /// The client whose running fetches the badge counts.
-  final QoraClient? client;
+  final QoraClient client;
 
-  const QoraFab({super.key, required this.onTap, this.client});
+  const QoraFab({super.key, required this.onTap, required this.client});
 
   @override
   Widget build(BuildContext context) {
+    final colors = DevtoolsTheme.of(context).colors;
     return Positioned(
       bottom: DevtoolsSpacing.xxl,
       right: DevtoolsSpacing.lg,
@@ -34,15 +35,15 @@ class QoraFab extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: DevtoolsColors.accent,
+                  color: colors.accent,
                   shape: BoxShape.circle,
-                  boxShadow: DevtoolsShadows.fab,
+                  boxShadow: DevtoolsShadows.fab(colors),
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
                     'Q',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: colors.onAccent,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),
