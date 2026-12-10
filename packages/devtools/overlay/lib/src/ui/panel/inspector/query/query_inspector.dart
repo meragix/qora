@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:qora_devtools_overlay/src/domain/query_inspector_notifier.dart';
+import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
@@ -11,11 +14,11 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
-/// Inspector detail view for a selected query.
+/// Inspector detail view for the selected query.
 ///
 /// Two tabs (memorised across selections):
-/// - OVERVIEW: QUERY KEY + ACTIONS + METADATA
-/// - DATA: CACHED DATA
+/// - OVERVIEW: key, actions, metadata;
+/// - DATA: the cached data, converted only while this tab is shown.
 class QueryInspector extends StatefulWidget {
   const QueryInspector({super.key});
 
@@ -41,16 +44,18 @@ class _QueryInspectorState extends State<QueryInspector>
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<QueryInspectorNotifier>();
-    final detail = notifier.detail;
+    if (context.watch<QoraClient?>() == null) {
+      return const EmptyState(message: 'Select a query to inspect');
+    }
+    final controller = context.watch<QueriesController>();
+    final query = controller.selected;
 
-    if (detail == null) {
+    if (query == null) {
       return const EmptyState(message: 'Select a query to inspect');
     }
 
     return Column(
       children: [
-        // ── Tab bar ─────────────────────────────────────────────────────────
         SizedBox(
           height: DevtoolsSpacing.tabHeight,
           child: TabBar(
@@ -64,163 +69,163 @@ class _QueryInspectorState extends State<QueryInspector>
             labelStyle: DevtoolsTypography.tab,
           ),
         ),
-
-        // ── Tab content ──────────────────────────────────────────────────────
         Expanded(
           child: TabBarView(
             controller: _tabController,
             children: [
-              // ── OVERVIEW ──────────────────────────────────────────────────
-              ListView(
+              _Overview(query: query, controller: controller),
+              Padding(
                 padding: 12.edgeInsetsA,
-                children: [
-                  // QUERY KEY
-                  InspectorSection(
-                    label: 'QUERY KEY',
-                    child: Container(
-                      padding: [8, 10].edgeInsetsVH,
-                      decoration: BoxDecoration(
-                        color: DevtoolsColors.panelSecondaryBackground,
-                        borderRadius: 4.borderRadiusA,
-                      ),
-                      child: Text(
-                        detail.key.fmtKey(),
-                        style: DevtoolsTypography.code,
-                      ),
-                    ),
+                child: Container(
+                  width: double.infinity,
+                  padding: 12.edgeInsetsA,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .3),
+                    borderRadius: 8.borderRadiusA,
                   ),
-
-                  // ACTIONS
-                  if (notifier.hasClient)
-                    InspectorSection(
-                      label: 'ACTIONS',
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          InspectorActionButton(
-                            label: 'Invalidate',
-                            icon: LucideIcons.circleAlert,
-                            accentColor: DevtoolsColors.zinc700,
-                            onTap: notifier.invalidate,
-                          ),
-                          InspectorActionButton(
-                            label: 'Remove',
-                            icon: LucideIcons.trash2,
-                            accentColor: const Color(0xFFB91C1C),
-                            onTap: notifier.remove,
-                          ),
-                          InspectorActionButton(
-                            label: 'Mark Stale',
-                            icon: LucideIcons.clockArrowDown,
-                            accentColor: const Color(0xFFB45309),
-                            onTap: notifier.markStale,
-                          ),
-                          InspectorActionButton(
-                            label: 'Simulate Error',
-                            icon: LucideIcons.circleX,
-                            accentColor: const Color(0xFFC2410C),
-                            onTap: notifier.simulateError,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  // METADATA
-                  InspectorSection(
-                    label: 'METADATA',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (detail.createdAt != null)
-                          InspectorMetaRow(
-                              'Created At:', detail.createdAt!.fmtDateTime()),
-                        InspectorMetaRow(
-                            'Updated At:', detail.updatedAt.fmtDateTime()),
-                        if (detail.staleAt != null)
-                          InspectorMetaRow(
-                              'Stale At:', detail.staleAt!.fmtDateTime()),
-                        if (detail.gcTimeMs != null)
-                          InspectorMetaRow(
-                            'GC Time:',
-                            '${(detail.gcTimeMs! / 1000).round()}s',
-                          ),
-                        if (detail.fetchDurationMs != null)
-                          InspectorMetaRow(
-                              'Fetch Duration:', '${detail.fetchDurationMs}ms'),
-                        if (detail.retryCount != null)
-                          InspectorMetaRow(
-                              'Retry Count:', '${detail.retryCount}'),
-                      ],
-                    ),
+                  child: JsonViewer(
+                    key: ValueKey(query.id),
+                    data: query.snapshot.state.dataOrNull,
+                    toJson: query.snapshot.options?.toJson,
+                    virtualized: true,
                   ),
-
-                  // STATE MACHINE
-                  InspectorSection(
-                    label: 'STATE MACHINE',
-                    showDivider: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Builder(builder: (context) {
-                          final isFetching = detail.status == 'loading';
-                          final isStale = (detail.staleAt != null &&
-                                  DateTime.now().isAfter(detail.staleAt!)) ||
-                              detail.status == 'stale';
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              InspectorMetaRow(
-                                'Is Fetching:',
-                                isFetching ? 'true' : 'false',
-                                valueColor: isFetching
-                                    ? DevtoolsColors.blue400
-                                    : DevtoolsColors.textDisabled,
-                              ),
-                              InspectorMetaRow(
-                                'Is Stale:',
-                                isStale ? 'true' : 'false',
-                                valueColor: isStale
-                                    ? DevtoolsColors.statusStale
-                                    : DevtoolsColors.textDisabled,
-                              ),
-                            ],
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              // ── DATA ──────────────────────────────────────────────────────
-              ListView(
-                padding: 12.edgeInsetsA,
-                children: [
-                  InspectorSection(
-                    label: 'CACHED DATA',
-                    showDivider: false,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .3),
-                        borderRadius: 8.borderRadiusA,
-                      ),
-                      child: Padding(
-                        padding: 12.edgeInsetsA,
-                        child: JsonViewer(
-                          key: ValueKey(detail.key),
-                          data: detail.data,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
         ),
       ],
     );
+  }
+}
+
+class _Overview extends StatelessWidget {
+  const _Overview({required this.query, required this.controller});
+
+  final QueryView query;
+  final QueriesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = query.snapshot;
+    final dataUpdatedAt = query.dataUpdatedAt;
+    final staleAt = query.staleAt;
+    final error = s.state.errorOrNull;
+    final editable = controller.canEditSelected;
+
+    return ListView(
+      padding: 12.edgeInsetsA,
+      children: [
+        InspectorSection(
+          label: 'QUERY KEY',
+          child: Container(
+            padding: [8, 10].edgeInsetsVH,
+            decoration: BoxDecoration(
+              color: DevtoolsColors.panelSecondaryBackground,
+              borderRadius: 4.borderRadiusA,
+            ),
+            child: Text(query.id.key.fmtKey(), style: DevtoolsTypography.code),
+          ),
+        ),
+        InspectorSection(
+          label: 'ACTIONS',
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              InspectorActionButton(
+                label: 'Invalidate',
+                icon: LucideIcons.circleAlert,
+                accentColor: DevtoolsColors.zinc700,
+                onTap: controller.invalidate,
+              ),
+              if (editable) ...[
+                InspectorActionButton(
+                  label: 'Remove',
+                  icon: LucideIcons.trash2,
+                  accentColor: const Color(0xFFB91C1C),
+                  onTap: controller.remove,
+                ),
+                InspectorActionButton(
+                  label: 'Mark Stale',
+                  icon: LucideIcons.clockArrowDown,
+                  accentColor: const Color(0xFFB45309),
+                  onTap: controller.markStale,
+                ),
+                InspectorActionButton(
+                  label: 'Simulate Error',
+                  icon: LucideIcons.circleX,
+                  accentColor: const Color(0xFFC2410C),
+                  onTap: controller.simulateError,
+                ),
+              ],
+            ],
+          ),
+        ),
+        InspectorSection(
+          label: 'STATUS',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InspectorMetaRow(
+                'Status:',
+                query.status.name,
+                valueColor: queryStatusColor(query.status),
+              ),
+              InspectorMetaRow(
+                  'State:', '${s.state.runtimeType}'.split('<').first),
+              InspectorMetaRow('Fetch Status:', s.fetchStatus.name),
+              InspectorMetaRow('Observers:', '${s.observerCount}'),
+              if (!s.isInfinite)
+                InspectorMetaRow(
+                  'Is Stale:',
+                  '${s.isStale}',
+                  valueColor: s.isStale
+                      ? DevtoolsColors.statusStale
+                      : DevtoolsColors.textDisabled,
+                ),
+              if (s.isInfinite) const InspectorMetaRow('Kind:', 'infinite'),
+              if (error != null)
+                InspectorMetaRow(
+                  'Error:',
+                  '$error',
+                  valueColor: DevtoolsColors.statusError,
+                ),
+            ],
+          ),
+        ),
+        InspectorSection(
+          label: 'METADATA',
+          showDivider: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InspectorMetaRow('Created At:', s.createdAt.fmtDateTime()),
+              if (dataUpdatedAt != null)
+                InspectorMetaRow(
+                    'Data Updated At:', dataUpdatedAt.fmtDateTime()),
+              if (staleAt != null)
+                InspectorMetaRow('Stale At:', staleAt.fmtDateTime()),
+              InspectorMetaRow('GC Time:', _duration(s.gcTime)),
+              if (s.gcAt != null)
+                InspectorMetaRow('GC At:', s.gcAt!.fmtDateTime()),
+              if (s.options != null) ...[
+                InspectorMetaRow(
+                    'Stale Time:', _duration(s.options!.staleTime)),
+                InspectorMetaRow('Retry Count:', '${s.options!.retryCount}'),
+                InspectorMetaRow('Network Mode:', s.options!.networkMode.name),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _duration(Duration d) {
+    if (d.inMilliseconds < 1000) return '${d.inMilliseconds}ms';
+    if (d.inSeconds < 120) return '${d.inSeconds}s';
+    if (d.inMinutes < 120) return '${d.inMinutes}min';
+    return '${d.inHours}h';
   }
 }

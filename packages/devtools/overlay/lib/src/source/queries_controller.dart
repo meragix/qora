@@ -1,0 +1,173 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
+
+/// Runs a callback before the next frame.
+typedef FrameScheduler = void Function(VoidCallback callback);
+
+void _nextFrame(VoidCallback callback) =>
+    SchedulerBinding.instance.scheduleFrameCallback((_) => callback());
+
+/// The Queries tab state, read from the cache of [client].
+///
+/// Reads [QoraClient.debugQuerySnapshots] and refreshes on
+/// [QoraClient.debugCacheEvents], at most once per frame: a refetch of 50
+/// queries costs one rebuild. A one-second tick also refreshes, because
+/// data turns stale with time and no event says so. Listeners are notified
+/// only when a row would render differently.
+///
+/// Created when the panel opens and disposed when it closes, so a closed
+/// panel costs nothing.
+class QueriesController extends ChangeNotifier {
+  /// Watches the cache of [client].
+  ///
+  /// [schedule] defers a refresh to the next frame; tests pass a microtask
+  /// scheduler. [tick] is the period of the time-based refresh.
+  QueriesController(
+    this.client, {
+    FrameScheduler schedule = _nextFrame,
+    Duration tick = const Duration(seconds: 1),
+  }) : _schedule = schedule {
+    _queries = _read();
+    _events = client.debugCacheEvents.listen((_) => _markDirty());
+    _ticker = Timer.periodic(tick, (_) => _markDirty());
+  }
+
+  /// The client whose cache is shown.
+  final QoraClient client;
+
+  final FrameScheduler _schedule;
+  late final StreamSubscription<QueryCacheEvent> _events;
+  late final Timer _ticker;
+
+  List<QueryView> _queries = const [];
+  QueryId? _selectedId;
+  bool _dirty = false;
+  bool _disposed = false;
+
+  // Formatted labels and ids by encoded key, so a refresh does not format
+  // every key again.
+  final _labels = <QueryId, String>{};
+
+  /// One row per cached query, newest first.
+  List<QueryView> get queries => _queries;
+
+  /// Number of queries with a fetch running.
+  int get fetchingCount =>
+      _queries.where((q) => q.status == QueryStatus.fetching).length;
+
+  /// The id of the selected row. Kept when the query leaves the cache, so
+  /// the row is selected again if the key comes back.
+  QueryId? get selectedId => _selectedId;
+
+  /// The selected row as of the last refresh, or `null` when nothing is
+  /// selected or the query left the cache.
+  QueryView? get selected {
+    final id = _selectedId;
+    if (id == null) return null;
+    for (final q in _queries) {
+      if (q.id == id) return q;
+    }
+    return null;
+  }
+
+  /// Selects the row with [id].
+  void select(QueryId id) {
+    if (_selectedId == id) return;
+    _selectedId = id;
+    notifyListeners();
+  }
+
+  /// Rebuilds the rows now instead of on the next frame. Used by tests.
+  @visibleForTesting
+  void refreshNow() => _refresh();
+
+  // ── Actions on the selected query ──────────────────────────────────────────
+
+  /// Whether the selected query supports [remove], [markStale] and
+  /// [simulateError]: the core offers them for regular queries only.
+  bool get canEditSelected => !(selected?.snapshot.isInfinite ?? true);
+
+  /// Invalidates the selected query: observed, it refetches; unobserved, it
+  /// is only marked stale.
+  void invalidate() => _act(
+        (q) => q.snapshot.isInfinite
+            ? client.invalidateInfiniteQuery(q.key)
+            : client.invalidate(q.key),
+      );
+
+  /// Removes the selected query from the cache.
+  void remove() => _act((q) => client.removeQuery(q.key), regularOnly: true);
+
+  /// Marks the selected query stale without refetching.
+  void markStale() => _act((q) => client.markStale(q.key), regularOnly: true);
+
+  /// Puts the selected query in `Failure`, keeping its data.
+  void simulateError() => _act(
+        (q) => client.debugSetQueryError(
+          q.key,
+          Exception('Simulated error from DevTools'),
+        ),
+        regularOnly: true,
+      );
+
+  void _act(void Function(QueryView q) action, {bool regularOnly = false}) {
+    final q = selected;
+    if (q == null || (regularOnly && q.snapshot.isInfinite)) return;
+    action(q);
+  }
+
+  // ── Refresh ────────────────────────────────────────────────────────────────
+
+  void _markDirty() {
+    if (_dirty || _disposed) return;
+    _dirty = true;
+    _schedule(_refresh);
+  }
+
+  void _refresh() {
+    _dirty = false;
+    if (_disposed) return;
+    final next = _read();
+    if (_sameRows(_queries, next)) return;
+    _queries = next;
+    notifyListeners();
+  }
+
+  List<QueryView> _read() {
+    final snapshots = client.debugQuerySnapshots();
+    final seen = <QueryId>{};
+    final views = <QueryView>[];
+    for (final s in snapshots) {
+      final id = QueryId(QueryView.encodeKey(s.key), isInfinite: s.isInfinite);
+      seen.add(id);
+      final label = _labels.putIfAbsent(id, () => QueryView.formatKey(s.key));
+      views.add(QueryView.reuse(s, id: id, label: label));
+    }
+    _labels.removeWhere((id, _) => !seen.contains(id));
+    views.sort((a, b) {
+      final byAge = b.snapshot.createdAt.compareTo(a.snapshot.createdAt);
+      return byAge != 0 ? byAge : a.id.toString().compareTo(b.id.toString());
+    });
+    return List.unmodifiable(views);
+  }
+
+  static bool _sameRows(List<QueryView> a, List<QueryView> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!a[i].sameAs(b[i])) return false;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _events.cancel();
+    _ticker.cancel();
+    super.dispose();
+  }
+}

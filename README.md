@@ -176,21 +176,18 @@ flutter pub add qora_devtools_overlay
 
 ```dart
 void main() {
-  final tracker = OverlayTracker();
-  // No tracker in release: the client falls back to NoOpTracker.
-  final client = QoraClient(tracker: kDebugMode ? tracker : null);
+  final client = QoraClient();
 
   runApp(
-    QoraInspector(
-      tracker: tracker,
-      client: kDebugMode ? client : null,
+    QoraDevtoolsOverlay(
+      client: client,
       child: QoraScope.auto(client: client, child: const MyApp()),
     ),
   );
 }
 ```
 
-`QoraInspector` builds nothing in release builds, and tree shaking removes the panel. A Flutter DevTools extension sharing the same event protocol is in development and not published yet.
+The Queries tab reads the cache directly. `QoraDevtoolsOverlay` builds nothing in release builds, and tree shaking removes the panel. A Flutter DevTools extension sharing the same event protocol is in development and not published yet.
 
 ## Documentation
 

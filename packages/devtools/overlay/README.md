@@ -7,11 +7,11 @@ In-app debug overlay for [Qora](https://pub.dev/packages/qora). Injects a floati
 
 Part of the [Qora monorepo](https://github.com/meragix/qora).
 
-Zero overhead in release builds: `QoraInspector` returns its `child` unchanged and the overlay is tree-shaken by the Dart compiler.
+Zero overhead in release builds: `QoraDevtoolsOverlay` returns its `child` unchanged and the overlay is tree-shaken by the Dart compiler.
 
 ## Features
 
-- **Queries**: one row per query key with its status (fetching, success, error, stale, idle), observers and time left before it goes stale. Details show the cached data and the options reported by the last fetch, with Invalidate, Remove, Mark Stale and Simulate Error actions.
+- **Queries**: one row per cache entry, infinite queries included, with its status (fetching, paused, error, inactive, stale, fresh), observers and time left before it goes stale. Details show the cached data, the options and the cache metadata, with Invalidate, Remove, Mark Stale and Simulate Error actions.
 - **Mutations**: pending and settled mutations, with their variables, result or error, and duration.
 - **Queue**: the calls waiting in `client.mutationQueue` (Qora 1.4): status (queued, sending, blocked, held, failed), attempts, scope, last error and variables. Read only: retrying or discarding stays in the app.
 - **Timeline**: fetches, cancellations, invalidations, `setQueryData` writes, mutations and cache clears, in order.
@@ -20,7 +20,7 @@ Zero overhead in release builds: `QoraInspector` returns its `child` unchanged a
 
 ```yaml
 dependencies:
-  qora_devtools_overlay: ^0.4.0
+  qora_devtools_overlay: ^0.5.0
 ```
 
 Add it to `dependencies`, not `dev_dependencies`: `main.dart` imports it. It costs nothing in release builds.
@@ -28,31 +28,29 @@ Add it to `dependencies`, not `dev_dependencies`: `main.dart` imports it. It cos
 ## Usage
 
 ```dart
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 import 'package:qora_flutter/qora_flutter.dart';
 
 void main() {
-  final tracker = OverlayTracker();
-  final client = QoraClient(tracker: kDebugMode ? tracker : null);
+  final client = QoraClient();
 
   runApp(
-    QoraInspector(
-      tracker: tracker,
-      // Enables the query actions and the Queue tab.
-      client: kDebugMode ? client : null,
+    QoraDevtoolsOverlay(
+      client: client,
       child: QoraScope.auto(client: client, child: const MyApp()),
     ),
   );
 }
 ```
 
+`QoraInspector` and `OverlayTracker` are deprecated and will be removed in 0.6.0: drop the tracker from `QoraClient` and use `QoraDevtoolsOverlay(client: ...)`.
+
 ## How it works
 
-`OverlayTracker` implements `QoraTracker` from `qora`. It turns hook calls into the `QueryEvent`, `MutationEvent` and `TimelineEvent` objects of `qora_devtools_shared`, keeps the last 200 of each in a ring buffer, and streams them to the panel. The Queue tab reads `client.mutationQueue` directly, so it also shows calls restored by `PersistQoraClient.hydrate()`.
+The Queries tab reads the cache through the debug API of `qora` 1.5 (`debugQuerySnapshots()` and `debugCacheEvents`), so it shows every entry, including `setQueryData`, `initialData`, failed and infinite queries. Hydrated data appears once the app reads its key. It refreshes at most once per frame and does nothing while the panel is closed. Data is converted for display only when opened in the inspector.
 
-The query list is rebuilt from tracker events, not read from the cache. Two writes the core does not report to the tracker create no row: hydration from `PersistQoraClient` and `initialData`. Reading the cache directly is planned for 0.5.0.
+The Mutations and Timeline tabs come from a tracker the overlay attaches with `client.addTracker()`, next to any tracker of the app. It keeps the last 200 events of each channel and serializes nothing. The Queue tab reads `client.mutationQueue`.
 
 ## Additional information
 

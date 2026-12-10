@@ -4,19 +4,12 @@ import 'package:qora/src/tracking/qora_tracker.dart';
 
 /// A [QoraTracker] that fans out every hook call to a list of child trackers.
 ///
-/// Use [MultiTracker] when you need two DevTools surfaces active at the same
-/// time, for example the IDE extension ([VmTracker]) and the in-app overlay
-/// ([OverlayTracker]):
+/// Use [MultiTracker] to pass several trackers where one is expected, for
+/// example to the [QoraClient] constructor. To attach a tracker to a client
+/// that already has one, [QoraClient.addTracker] is simpler:
 ///
 /// ```dart
-/// final overlay = OverlayTracker();
-/// final client  = QoraClient();
-///
-/// if (kDebugMode) {
-///   QoraDevtools.setup(client, additionalTrackers: [overlay]);
-/// }
-///
-/// runApp(QoraInspector(tracker: overlay, child: MyApp(client: client)));
+/// final client = QoraClient(tracker: MultiTracker([logging, metrics]));
 /// ```
 ///
 /// ## needsSerialization

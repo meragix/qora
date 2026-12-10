@@ -1,19 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:qora_devtools_overlay/src/domain/queries_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/query_inspector_notifier.dart';
+import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_search_bar.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/panel_section.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
+/// The list of cached queries, read from [QueriesController].
 class QueriesTab extends StatefulWidget {
-  final void Function(QueryEvent) onQueryTap;
+  final void Function(QueryView) onQueryTap;
 
   const QueriesTab({super.key, required this.onQueryTap});
 
@@ -24,41 +23,34 @@ class QueriesTab extends StatefulWidget {
 class _QueriesTabState extends State<QueriesTab> {
   final TextEditingController _controller = TextEditingController();
   String _search = '';
-  // Ticks every second to refresh stale / gc  countdowns.
-  late final Timer _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
 
   @override
   void dispose() {
-    _ticker.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  List<QueryEvent> _filtered(List<QueryEvent> queries) {
-    if (_search.isEmpty) return queries;
-    return queries
-        .where((q) => (q.key.fmtQueryKey()).toLowerCase().contains(_search))
-        .toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final queries = context.watch<QueriesNotifier>().queries;
-    final selectedKey = context.watch<QueryInspectorNotifier>().selected?.key;
+    if (context.watch<QoraClient?>() == null) {
+      return const EmptyState(
+        message: 'Pass client: to the overlay to see the queries.',
+      );
+    }
+    final controller = context.watch<QueriesController>();
+    final queries = controller.queries;
+    final selectedId = controller.selectedId;
 
     if (queries.isEmpty) {
       return const EmptyState(message: 'No queries yet');
     }
 
-    final filtered = _filtered(queries);
+    final filtered = _search.isEmpty
+        ? queries
+        : [
+            for (final q in queries)
+              if (q.label.toLowerCase().contains(_search)) q,
+          ];
 
     return Column(
       children: [
@@ -73,21 +65,17 @@ class _QueriesTabState extends State<QueriesTab> {
             child: EmptyState(message: 'No queries match "$_search".'),
           ),
         Expanded(
-          child: ListView.builder(
+          child: ListView.separated(
             itemCount: filtered.length,
+            separatorBuilder: (_, __) =>
+                Divider(height: DevtoolsSpacing.borderWidth),
             itemBuilder: (_, i) {
               final query = filtered[i];
-              return Column(
-                children: [
-                  Divider(height: DevtoolsSpacing.borderWidth),
-                  QueryRow(
-                    query: query,
-                    onTap: () => widget.onQueryTap(query),
-                    isSelected: selectedKey == query.key,
-                  ),
-                  if (i == filtered.length - 1)
-                    Divider(height: DevtoolsSpacing.borderWidth),
-                ],
+              return QueryRow(
+                key: ValueKey(query.id),
+                query: query,
+                onTap: () => widget.onQueryTap(query),
+                isSelected: selectedId == query.id,
               );
             },
           ),

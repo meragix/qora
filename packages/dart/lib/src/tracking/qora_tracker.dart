@@ -55,8 +55,10 @@ abstract interface class QoraTracker {
   ///
   /// [QoraClient] skips the (potentially expensive) [QoraClient._serializeForTracker]
   /// call when this returns `false`, which is the case for [NoOpTracker].
-  /// DevTools trackers ([VmTracker], [OverlayTracker]) return `true` because
-  /// they need a JSON-safe representation of the data for display.
+  /// A tracker that sends data out of the isolate, such as the IDE
+  /// extension's `VmTracker`, returns `true` because it needs a JSON-safe
+  /// representation. The in-app overlay returns `false`: it reads live
+  /// objects from the cache.
   ///
   /// This flag separates serialization concerns from the core fetch path:
   /// production apps using [NoOpTracker] never pay the serialization cost.
@@ -100,7 +102,7 @@ abstract interface class QoraTracker {
   ///   the fetch settled.
   /// - [dependsOnKey]: string-serialised key of the [QoraOptions.dependsOn]
   ///   dependency, or `null` when this query has no declarative dependency.
-  ///   [VmTracker] and [OverlayTracker] embed this in the [QueryEvent] so the
+  ///   The IDE extension embeds this in its events so the
   ///   DevTools dependency graph can draw real Query→Query edges instead of
   ///   relying on temporal heuristics.
   void onQueryFetched(

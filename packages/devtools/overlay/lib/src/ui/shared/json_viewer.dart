@@ -3,13 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
-import 'package:qora_devtools_shared/qora_devtools_shared.dart';
-
-// ─────────────────────────────────────────────
-// Colour palette)
-// ─────────────────────────────────────────────
 
 class _C {
   static const null_ = DevtoolsColors.accent;
@@ -19,79 +15,244 @@ class _C {
   static const key_ = DevtoolsColors.cyan400;
   static const bracket_ = DevtoolsColors.zinc500;
   static const chevron_ = DevtoolsColors.zinc500;
-  static const indent_ = DevtoolsColors.zinc700;
 }
 
-// ─────────────────────────────────────────────
-// Entry point: accepts raw dynamic
-// ─────────────────────────────────────────────
+/// Longest string shown in full; longer ones are cut, the copy button keeps
+/// the whole value.
+const _maxStringPreview = 500;
 
+const _lineHeight = 20.0;
+const _indent = 14.0;
+
+/// Deeper lines keep this indent and show their depth instead, so deep data
+/// never pushes its text out of a narrow panel.
+const _maxIndentDepth = 12;
+
+/// A collapsible tree of any value: maps, lists, primitives, or model
+/// objects converted with [toJson] or their own `toJson()`.
+///
+/// The value is converted once per [data] change, and the tree is flattened
+/// to the lines currently visible: collapsed branches are never walked.
+/// With [virtualized], the lines render in a lazy list that needs a bounded
+/// height; a 10,000-item list then builds only the lines on screen.
+/// Without it, they render in a column, for small values inside a scroll
+/// view.
 class JsonViewer extends StatefulWidget {
-  /// Any value: Map, List, String, num, bool, null, or a pre-built [JsonValue].
-  final dynamic data;
-
-  /// Max number of nesting levels auto-expanded on first render.
-  final int autoExpandDepth;
-
   const JsonViewer({
     super.key,
     required this.data,
-    this.autoExpandDepth = 2,
+    this.toJson,
+    this.autoExpandDepth = 1,
+    this.virtualized = false,
   });
+
+  /// The value to show.
+  final Object? data;
+
+  /// Converts a model object, usually the query's `QoraOptions.toJson`.
+  final Object? Function(Object?)? toJson;
+
+  /// Levels expanded on first render.
+  final int autoExpandDepth;
+
+  /// Whether to render in a lazy list (needs a bounded height).
+  final bool virtualized;
 
   @override
   State<JsonViewer> createState() => _JsonViewerState();
 }
 
 class _JsonViewerState extends State<JsonViewer> {
+  late Object? _value;
+  final _expanded = <String>{};
+  final _collapsed = <String>{};
   bool _hovered = false;
 
-  static const _encoder = JsonEncoder.withIndent('  ');
-
-  void _copy(JsonValue jsonValue) {
-    final text = _encoder.convert(_toObject(jsonValue));
-    Clipboard.setData(ClipboardData(text: text));
+  @override
+  void initState() {
+    super.initState();
+    _value = toInspectable(widget.data, toJson: widget.toJson);
   }
 
-  Object? _toObject(JsonValue value) => switch (value) {
-        JsonNull() => null,
-        JsonBool v => v.value,
-        JsonNumber v => v.value,
-        JsonString v => v.value,
-        JsonArray v => v.items.map(_toObject).toList(),
-        JsonObject v => v.fields.map((k, val) => MapEntry(k, _toObject(val))),
+  @override
+  void didUpdateWidget(JsonViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.data, widget.data)) {
+      _value = toInspectable(widget.data, toJson: widget.toJson);
+    }
+  }
+
+  bool _isOpen(String path, int depth) {
+    if (_expanded.contains(path)) return true;
+    if (_collapsed.contains(path)) return false;
+    return depth < widget.autoExpandDepth;
+  }
+
+  void _toggle(String path, int depth) {
+    setState(() {
+      if (_isOpen(path, depth)) {
+        _expanded.remove(path);
+        _collapsed.add(path);
+      } else {
+        _collapsed.remove(path);
+        _expanded.add(path);
+      }
+    });
+  }
+
+  /// Length-prefixed so a key containing the separator cannot collide with
+  /// a nested path.
+  static String _child(String path, String key) => '$path/${key.length}:$key';
+
+  List<_Line> _flatten() {
+    final lines = <_Line>[];
+    void visit(Object? value, int depth, String? key, String path, bool last) {
+      if (value is Map || value is List) {
+        final isList = value is List;
+        final length = isList ? value.length : (value as Map).length;
+        final open = isList ? '[' : '{';
+        final close = isList ? ']' : '}';
+        if (length == 0) {
+          lines.add(_Line.leaf(depth, key, '$open$close', _C.bracket_, last));
+          return;
+        }
+        if (!_isOpen(path, depth)) {
+          lines.add(_Line.branch(
+            depth,
+            key,
+            '$open $length ${isList ? 'items' : 'keys'} $close',
+            path,
+            open: false,
+            last: last,
+          ));
+          return;
+        }
+        lines.add(_Line.branch(depth, key, open, path, open: true, last: true));
+        if (isList) {
+          for (var i = 0; i < length; i++) {
+            visit(
+                value[i], depth + 1, '$i', _child(path, '$i'), i == length - 1);
+          }
+        } else {
+          final entries = (value as Map).entries.toList();
+          for (var i = 0; i < entries.length; i++) {
+            final e = entries[i];
+            visit(e.value, depth + 1, '${e.key}', _child(path, '${e.key}'),
+                i == entries.length - 1);
+          }
+        }
+        lines.add(_Line.leaf(depth, null, close, _C.bracket_, last));
+        return;
+      }
+      final (text, color) = switch (value) {
+        null => ('null', _C.null_),
+        bool() => ('$value', _C.bool_),
+        num() => ('$value', _C.number_),
+        String() => (
+            '"${value.length > _maxStringPreview ? '${value.substring(0, _maxStringPreview)}…' : value}"',
+            _C.string_,
+          ),
+        _ => ('$value', _C.string_),
       };
+      lines.add(_Line.leaf(depth, key, text, color, last));
+    }
+
+    visit(_value, 0, null, '', true);
+    return lines;
+  }
+
+  void _copy() =>
+      Clipboard.setData(ClipboardData(text: jsonViewerCopyText(_value)));
+
+  Widget _buildLine(_Line line) {
+    final style = DevtoolsTypography.code;
+    final content = Text.rich(
+      TextSpan(
+        children: [
+          if (line.depth > _maxIndentDepth)
+            TextSpan(
+              text: '${line.depth} ',
+              style: style.copyWith(color: _C.chevron_),
+            ),
+          if (line.key != null)
+            TextSpan(
+              text: '${line.key}: ',
+              style: style.copyWith(color: _C.key_),
+            ),
+          TextSpan(text: line.text, style: style.copyWith(color: line.color)),
+          if (!line.last) TextSpan(text: ',', style: style),
+        ],
+      ),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+    );
+    final path = line.path;
+    return SizedBox(
+      height: _lineHeight,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: (line.depth > _maxIndentDepth ? _maxIndentDepth : line.depth) *
+              _indent,
+        ),
+        child: Row(
+          children: [
+            if (path != null)
+              GestureDetector(
+                onTap: () => _toggle(path, line.depth),
+                child: Icon(
+                  line.open
+                      ? LucideIcons.chevronDown
+                      : LucideIcons.chevronRight,
+                  size: 14,
+                  color: _C.chevron_,
+                ),
+              )
+            else
+              const SizedBox(width: 14),
+            const SizedBox(width: 2),
+            Expanded(
+              child: path == null
+                  ? content
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _toggle(path, line.depth),
+                      child: content,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final value = widget.data is JsonValue
-        ? widget.data as JsonValue
-        : JsonValue.fromDynamic(widget.data);
+    final lines = _flatten();
+    final body = widget.virtualized
+        ? ListView.builder(
+            itemExtent: _lineHeight,
+            itemCount: lines.length,
+            itemBuilder: (_, i) => _buildLine(lines[i]),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [for (final line in lines) _buildLine(line)],
+          );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Stack(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: _JsonNode(
-                value: value,
-                depth: 0,
-                autoExpandDepth: widget.autoExpandDepth,
-              ),
-            ),
-          ),
-
-          // ── Copy button: appears on hover ──────────────────────────────
-          if (widget.data != null && _hovered)
+          body,
+          if (_value != null && _hovered)
             Positioned(
               top: 0,
               right: 0,
               child: GestureDetector(
-                onTap: () => _copy(value),
+                onTap: _copy,
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
@@ -113,222 +274,34 @@ class _JsonViewerState extends State<JsonViewer> {
   }
 }
 
-// ─────────────────────────────────────────────
-// Recursive node: dispatches on sealed type
-// ─────────────────────────────────────────────
+/// One visible line of the tree.
+class _Line {
+  _Line.leaf(this.depth, this.key, this.text, this.color, this.last)
+      : path = null,
+        open = false;
 
-class _JsonNode extends StatelessWidget {
-  final JsonValue value;
+  _Line.branch(
+    this.depth,
+    this.key,
+    this.text,
+    this.path, {
+    required this.open,
+    required this.last,
+  }) : color = _C.bracket_;
+
   final int depth;
-  final int autoExpandDepth;
-
-  const _JsonNode({
-    required this.value,
-    required this.depth,
-    required this.autoExpandDepth,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return switch (value) {
-      JsonNull() => const _PrimitiveChip(text: 'null', color: _C.null_),
-      JsonBool v => _PrimitiveChip(text: v.value.toString(), color: _C.bool_),
-      JsonNumber v =>
-        _PrimitiveChip(text: v.value.toString(), color: _C.number_),
-      JsonString v => _PrimitiveChip(text: '"${v.value}"', color: _C.string_),
-      JsonArray v => _ExpandableNode(
-          value: v,
-          depth: depth,
-          autoExpandDepth: autoExpandDepth,
-        ),
-      JsonObject v => _ExpandableNode(
-          value: v,
-          depth: depth,
-          autoExpandDepth: autoExpandDepth,
-        ),
-    };
-  }
-}
-
-// ─────────────────────────────────────────────
-// Leaf: primitive value chip
-// ─────────────────────────────────────────────
-
-class _PrimitiveChip extends StatelessWidget {
+  final String? key;
   final String text;
   final Color color;
 
-  const _PrimitiveChip({required this.text, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: DevtoolsTypography.code.copyWith(color: color),
-    );
-  }
+  /// Set on lines that expand or collapse a branch.
+  final String? path;
+  final bool open;
+  final bool last;
 }
 
-// ─────────────────────────────────────────────
-// Expandable node: object or array
-// ─────────────────────────────────────────────
-
-class _ExpandableNode extends StatefulWidget {
-  // Accepts either JsonArray or JsonObject (both are JsonValue)
-  final JsonValue value;
-  final int depth;
-  final int autoExpandDepth;
-
-  const _ExpandableNode({
-    required this.value,
-    required this.depth,
-    required this.autoExpandDepth,
-  });
-
-  @override
-  State<_ExpandableNode> createState() => _ExpandableNodeState();
-}
-
-class _ExpandableNodeState extends State<_ExpandableNode> {
-  late bool _expanded;
-
-  // Computed once from the sealed value
-  late final bool _isArray;
-  late final int _length;
-  late final Iterable<MapEntry<String, JsonValue>> _entries;
-
-  @override
-  void initState() {
-    super.initState();
-    _expanded = widget.depth < widget.autoExpandDepth;
-
-    switch (widget.value) {
-      case JsonArray v:
-        _isArray = true;
-        _length = v.length;
-        // index as string key: matches React's `data.entries()`
-        _entries = v.items.asMap().entries.map(
-              (e) => MapEntry(e.key.toString(), e.value),
-            );
-      case JsonObject v:
-        _isArray = false;
-        _length = v.length;
-        _entries = v.fields.entries;
-      default:
-        // unreachable: _ExpandableNode is only created for Array/Object
-        _isArray = false;
-        _length = 0;
-        _entries = const [];
-    }
-  }
-
-  String get _open => _isArray ? '[' : '{';
-  String get _close => _isArray ? ']' : '}';
-
-  @override
-  Widget build(BuildContext context) {
-    if (_length == 0) {
-      return Text(
-        '$_open$_close',
-        style: DevtoolsTypography.code.copyWith(color: _C.bracket_),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // ── Header row ──────────────────────────────
-        GestureDetector(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedRotation(
-                turns: _expanded ? 0.25 : 0,
-                duration: const Duration(milliseconds: 150),
-                child: const Icon(LucideIcons.chevronRight,
-                    size: 14, color: _C.chevron_),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                _open,
-                style: DevtoolsTypography.code.copyWith(color: _C.bracket_),
-              ),
-              if (!_expanded) ...[
-                Text(
-                  ' $_length ${_isArray ? "items" : "keys"} ',
-                  style: DevtoolsTypography.code
-                      .copyWith(color: _C.bracket_, fontSize: 11),
-                ),
-                Text(
-                  _close,
-                  style: DevtoolsTypography.code.copyWith(color: _C.bracket_),
-                ),
-              ],
-            ],
-          ),
-        ),
-
-        // ── Children ────────────────────────────────
-        if (_expanded) ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Vertical indent guide line
-                const SizedBox(width: 7),
-                Container(width: 1, color: _C.indent_),
-                const SizedBox(width: 8),
-
-                // Entries
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (i, entry) in _entries.indexed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 1),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Key
-                            Text(
-                              '${entry.key}: ',
-                              style: DevtoolsTypography.code
-                                  .copyWith(color: _C.key_),
-                            ),
-                            // Value (recursive)
-                            _JsonNode(
-                              value: entry.value,
-                              depth: widget.depth + 1,
-                              autoExpandDepth: widget.autoExpandDepth,
-                            ),
-                            // Trailing comma
-                            if (i < _length - 1)
-                              Text(
-                                ',',
-                                style: DevtoolsTypography.code
-                                    .copyWith(color: _C.chevron_),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Closing bracket
-          Text(
-            _close,
-            style: DevtoolsTypography.code.copyWith(color: _C.bracket_),
-          ),
-        ],
-      ],
-    );
-  }
-}
+/// The text the copy button puts on the clipboard. Values JSON cannot
+/// encode, such as `NaN`, are written with `toString()` instead of throwing.
+@visibleForTesting
+String jsonViewerCopyText(Object? value) =>
+    JsonEncoder.withIndent('  ', (v) => v.toString()).convert(value);
