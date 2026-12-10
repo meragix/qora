@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
@@ -6,6 +8,11 @@ import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/query/query_inspector.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
+
+class _Todo {
+  const _Todo();
+  Map<String, Object?> toJson() => {'title': 'Buy milk'};
+}
 
 void main() {
   late QoraClient client;
@@ -79,5 +86,57 @@ void main() {
     client.removeQuery(['todos']);
     await tester.pumpAndSettle();
     expect(find.text('This query was removed from the cache.'), findsOneWidget);
+  });
+
+  Future<void> editLeaf(WidgetTester tester, String line, String text) async {
+    await tester
+        .tap(inInspector(find.textContaining(line, findRichText: true)));
+    await tester.pumpAndSettle();
+    await tester.enterText(inInspector(find.byType(TextField)), text);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('editing a JSON leaf writes the cache', (tester) async {
+    client.setQueryData<Map<String, dynamic>>(
+      ['todo'],
+      jsonDecode('{"title": "Buy milk", "done": false}')
+          as Map<String, dynamic>,
+    );
+    await mount(tester);
+    await openOn(tester, 'todo');
+    expect(inInspector(find.textContaining('Edits change the cache only')),
+        findsOneWidget);
+
+    await editLeaf(tester, 'done: false', 'true');
+    expect(client.getQueryData<Map<String, dynamic>>(['todo'])!['done'], true);
+    expect(inInspector(find.byType(TextField)), findsNothing);
+  });
+
+  testWidgets('a typed model is read only', (tester) async {
+    client.setQueryData<_Todo>(['model'], const _Todo());
+    await mount(tester);
+    await openOn(tester, 'model');
+
+    expect(
+        inInspector(find.textContaining('Read only: _Todo')), findsOneWidget);
+    await tester.tap(
+      inInspector(find.textContaining('Buy milk', findRichText: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(inInspector(find.byType(TextField)), findsNothing);
+  });
+
+  testWidgets('an edit that breaks the query type is refused', (tester) async {
+    client.setQueryData<Map<String, int>>(['counts'], {'a': 1});
+    await mount(tester);
+    await openOn(tester, 'counts');
+
+    await editLeaf(tester, 'a: 1', '2');
+    expect(client.getQueryData<Map<String, int>>(['counts']), {'a': 1});
+    expect(
+      inInspector(find.textContaining('no longer matches')),
+      findsOneWidget,
+    );
   });
 }

@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - Header status chips filter the Queries list; sort by status, update or key.
 - Settings menu: theme (system, light, dark) and hiding inactive queries.
 - Query details: summary line, then Data, Options and History tabs.
+- Edit JSON query data in place; typed models stay read only.
 
 ### Changed
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 
 /// Runs a callback before the next frame.
@@ -145,6 +146,38 @@ class QueriesController extends ChangeNotifier {
           previousData: data,
         ),
       );
+
+  /// Writes [value] at [path] (map keys and list indexes) in the data of
+  /// the selected query, as a `Success` updated now, like `setQueryData`.
+  ///
+  /// Returns why the edit was refused, or `null` once applied. Only JSON
+  /// data is editable, and the result must still match the query's type.
+  String? editSelectedData(List<Object> path, Object? value) {
+    final q = selected;
+    if (q == null) return 'No query is selected.';
+    if (q.snapshot.isInfinite) return 'Infinite queries cannot be edited.';
+    final live = client.debugQuerySnapshot(q.key);
+    if (live == null) return 'This query was removed from the cache.';
+    final data = live.state.dataOrNull;
+    if (!isJsonNative(data)) {
+      return 'Only JSON data (maps, lists, primitives) can be edited.';
+    }
+    try {
+      client.debugSetQueryState(
+        q.key,
+        Success<Object?>(
+          data: replaceAt(data, path, value),
+          updatedAt: DateTime.now(),
+        ),
+      );
+    } on ArgumentError {
+      return "The edited data no longer matches the query's type.";
+    } on TypeError {
+      return "The value does not match the type of this list.";
+    }
+    _restorePoints.remove(q.id);
+    return null;
+  }
 
   /// Puts the selected query back in the state it had before the first
   /// trigger.

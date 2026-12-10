@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
@@ -89,7 +90,7 @@ class _QueryInspectorState extends State<QueryInspector>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _DataTab(query: query),
+                _DataTab(query: query, controller: controller),
                 _OptionsTab(query: query, defaults: controller.client),
                 _HistoryTab(query: query),
               ],
@@ -205,30 +206,56 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// The cached data, converted only while this tab is shown.
+/// The cached data, converted only while this tab is shown. JSON data is
+/// editable in place; anything else is read only, with the reason.
 class _DataTab extends StatelessWidget {
-  const _DataTab({required this.query});
+  const _DataTab({required this.query, required this.controller});
 
   final QueryView query;
+  final QueriesController controller;
 
   @override
   Widget build(BuildContext context) {
     final theme = DevtoolsTheme.of(context);
+    final data = query.snapshot.state.dataOrNull;
+    final editable =
+        !query.snapshot.isInfinite && data != null && isJsonNative(data);
+    final hint = editable
+        ? 'Tap a value to edit it. Edits change the cache only, not the '
+            'server.'
+        : data == null || query.snapshot.isInfinite
+            ? null
+            : 'Read only: ${data.runtimeType} is not JSON data. Maps, lists '
+                'and primitives can be edited.';
+
     return Padding(
       padding: 12.edgeInsetsA,
-      child: Container(
-        width: double.infinity,
-        padding: 12.edgeInsetsA,
-        decoration: BoxDecoration(
-          color: theme.colors.scrim,
-          borderRadius: 8.borderRadiusA,
-        ),
-        child: JsonViewer(
-          key: ValueKey(query.id),
-          data: query.snapshot.state.dataOrNull,
-          toJson: query.snapshot.options?.toJson,
-          virtualized: true,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(hint, style: theme.text.smallMuted),
+            ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: 12.edgeInsetsA,
+              decoration: BoxDecoration(
+                color: theme.colors.scrim,
+                borderRadius: 8.borderRadiusA,
+              ),
+              child: JsonViewer(
+                key: ValueKey(query.id),
+                data: data,
+                toJson: query.snapshot.options?.toJson,
+                virtualized: true,
+                onEditLeaf: editable ? controller.editSelectedData : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
