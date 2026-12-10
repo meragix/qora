@@ -1463,7 +1463,8 @@ class QoraClient implements MutationTracker {
   /// No-op when [key] does not exist in the cache.
   @Deprecated(
     'Use debugSetQueryState(key, Failure(error: error, previousData: ...)), '
-    'which can also restore the previous state. Will be removed in 2.0.0.',
+    'which can also restore the previous state but notifies no tracker. '
+    'Will be removed in 2.0.0.',
   )
   void debugSetQueryError(Object key, Object error) {
     _assertNotDisposed();
