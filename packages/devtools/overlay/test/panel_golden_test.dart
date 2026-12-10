@@ -54,7 +54,10 @@ void main() {
 
     await tester.pumpWidget(QoraDevtoolsOverlay(
       client: client,
-      child: const ColoredBox(color: Color(0xFF808080)),
+      // The app behind the panel, so its height and edges show.
+      child: const SizedBox.expand(
+        child: ColoredBox(color: Color(0xFF808080)),
+      ),
     ));
     await tester.tap(find.byType(QoraFab));
     await tester.pumpAndSettle();
