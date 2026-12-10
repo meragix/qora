@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/inspector/queue/queue_inspector.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 class _Todo {
@@ -95,6 +96,18 @@ void main() {
     expect(find.text('Queue inspector'), findsOneWidget);
     expect(find.text('Last error'), findsOneWidget);
     expect(find.textContaining('refused by server'), findsWidgets);
+    // Touch-size header and tabs (the test platform is Android) push the
+    // variables below the fold of the lazy list.
+    await tester.scrollUntilVisible(
+      find.textContaining('Buy milk'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(QueueInspector),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.textContaining('Buy milk'), findsOneWidget);
     expect(find.text(client.mutationQueue.entries.single.mutationId),
         findsOneWidget);

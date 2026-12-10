@@ -15,6 +15,9 @@ All notable changes to this project will be documented in this file.
 - Query details: summary line, then Data, Options and History tabs.
 - Edit JSON query data in place; typed models stay read only.
 - JSON explorer: search, copy value and path, ranges for large lists, keyboard.
+- Timeline pause buffers events behind a "N new events" pill.
+- Shortcuts: Escape closes the panel, `/` focuses the query search.
+- 48 dp touch targets and screen reader labels across the panel.
 
 ### Changed
 
@@ -25,6 +28,10 @@ All notable changes to this project will be documented in this file.
 
 - `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
 - The dependency on `provider`.
+
+### Fixed
+
+- Timeline filter ignores case on keys; the pause button shows its action.
 
 ## [0.5.0] - 2026-12-10
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora/qora.dart';
@@ -11,6 +13,7 @@ import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_layout.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
@@ -93,7 +96,7 @@ class _QueryInspectorState extends State<QueryInspector>
           ),
           const Divider(height: 1),
           SizedBox(
-            height: DevtoolsSpacing.tabHeight,
+            height: math.max(DevtoolsSpacing.tabHeight, context.tapTarget),
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
@@ -123,6 +126,35 @@ class _QueryInspectorState extends State<QueryInspector>
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The summary's action buttons: one row that scrolls sideways on a touch
+/// phone, where full-size targets in several rows would leave the data tab
+/// almost no room in the sheet; a wrap everywhere else, so every action
+/// stays in view.
+class _Actions extends StatelessWidget {
+  const _Actions({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < kMobileBreakpoint;
+    if (!context.isTouch || !phone) {
+      return Wrap(spacing: 6, runSpacing: 6, children: children);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            child,
+          ],
         ],
       ),
     );
@@ -180,9 +212,7 @@ class _Summary extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        _Actions(
           children: [
             InspectorActionButton(
               label: 'Invalidate',
@@ -290,7 +320,7 @@ class _DataTab extends StatelessWidget {
                   };
 
     return Padding(
-      padding: 12.edgeInsetsA,
+      padding: [8, 12].edgeInsetsVH,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -302,7 +332,7 @@ class _DataTab extends StatelessWidget {
           Expanded(
             child: Container(
               width: double.infinity,
-              padding: 12.edgeInsetsA,
+              padding: 8.edgeInsetsA,
               decoration: BoxDecoration(
                 color: theme.colors.scrim,
                 borderRadius: 8.borderRadiusA,

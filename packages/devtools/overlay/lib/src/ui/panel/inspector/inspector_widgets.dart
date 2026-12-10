@@ -133,7 +133,11 @@ class _InspectorActionButtonState extends State<InspectorActionButton> {
         child: InkWell(
           onTap: widget.onTap,
           borderRadius: 6.borderRadiusA,
-          child: Padding(
+          child: Container(
+            // A mouse needs no more than the label's own height.
+            constraints: context.isTouch
+                ? BoxConstraints(minHeight: context.tapTarget)
+                : null,
             padding: [4, 8].edgeInsetsVH,
             child: Row(
               mainAxisSize: MainAxisSize.min,

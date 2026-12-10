@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 /// DevTools spacing scale.
 ///
 /// Based on a 4px grid system.
@@ -38,4 +40,29 @@ class DevtoolsSpacing {
 
   // Scrollbars
   static const double scrollbarWidth = 6;
+
+  /// Whether the pointer on [platform] is a finger rather than a mouse.
+  static bool isTouch(TargetPlatform platform) => switch (platform) {
+        TargetPlatform.android ||
+        TargetPlatform.iOS ||
+        TargetPlatform.fuchsia =>
+          true,
+        _ => false,
+      };
+
+  /// Smallest side of anything tappable on [platform]: Material's 48 dp
+  /// where the pointer is a finger, 28 px where it is a mouse, so the panel
+  /// stays dense on desktop.
+  static double tapTarget(TargetPlatform platform) =>
+      isTouch(platform) ? kMinInteractiveDimension : 28;
+}
+
+/// [DevtoolsSpacing.tapTarget] and [DevtoolsSpacing.isTouch] for the
+/// platform of the theme.
+extension TapTargetContext on BuildContext {
+  /// Smallest side of anything tappable here.
+  double get tapTarget => DevtoolsSpacing.tapTarget(Theme.of(this).platform);
+
+  /// Whether the pointer here is a finger rather than a mouse.
+  bool get isTouch => DevtoolsSpacing.isTouch(Theme.of(this).platform);
 }

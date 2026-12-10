@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_keyboard.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_search_bar.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
@@ -61,6 +62,7 @@ class _QueriesTabState extends State<QueriesTab> {
             Expanded(
               child: QuerySearchBar(
                 controller: _controller,
+                focusNode: context.readPanel<QuerySearchFocus>().node,
                 onChanged: (s) => setState(() => _search = s),
               ),
             ),
@@ -120,6 +122,8 @@ class _SortMenu extends StatelessWidget {
       menuChildren: [
         for (final sort in QuerySort.values)
           MenuItemButton(
+            // Focus in the menu: Escape then closes the menu, not the panel.
+            autofocus: sort == QuerySort.values.first,
             leadingIcon: check(settings.sort == sort),
             onPressed: () => settings.sort = sort,
             child: Text(_labels[sort]!, style: theme.text.body),

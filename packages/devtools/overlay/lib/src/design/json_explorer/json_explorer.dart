@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/node_detail.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Signature of a leaf edit: the leaf's path (map keys and list indexes)
@@ -14,7 +15,8 @@ import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 typedef JsonEditCallback = String? Function(List<Object> path, Object? value);
 
 /// Row height: the WCAG 2.2 AA minimum target with a mouse, roomier on
-/// touch screens. A 44 dp row would make a data tree unusable.
+/// touch screens. Rows span the whole width, so only their height is
+/// small; a 48 dp row would make a data tree unusable on a phone.
 double jsonRowHeight(TargetPlatform platform) => switch (platform) {
       TargetPlatform.android ||
       TargetPlatform.iOS ||
@@ -24,9 +26,6 @@ double jsonRowHeight(TargetPlatform platform) => switch (platform) {
     };
 
 const _indent = 14.0;
-
-/// Search field (32) and its bottom gap (8).
-const _toolbarHeight = 40.0;
 
 /// Deeper rows keep this indent and show their depth instead, so deep data
 /// never pushes its text out of a narrow panel.
@@ -323,12 +322,15 @@ class _JsonExplorerState extends State<JsonExplorer> {
     final keyedTree = Focus(focusNode: _focus, onKeyEvent: _onKey, child: tree);
 
     Widget layout(double? maxHeight) {
+      // The search field and its bottom gap.
+      final toolbarHeight = context.tapTarget.clamp(32.0, 48.0) + 8;
       // Below this height the toolbar would leave no room for the tree.
-      final toolbar = widget.showToolbar && (maxHeight ?? 96) >= 96;
+      final toolbar =
+          widget.showToolbar && (maxHeight ?? 96) >= toolbarHeight + 56;
       _toolbarBuilt = toolbar;
       final room = maxHeight == null
           ? null
-          : math.max(0.0, maxHeight - (toolbar ? _toolbarHeight : 0) - 8);
+          : math.max(0.0, maxHeight - (toolbar ? toolbarHeight : 0) - 8);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: widget.virtualized ? MainAxisSize.max : MainAxisSize.min,
@@ -436,7 +438,7 @@ class _Toolbar extends StatelessWidget {
         children: [
           Expanded(
             child: SizedBox(
-              height: 32,
+              height: context.tapTarget.clamp(32.0, 48.0),
               child: TextField(
                 controller: searchText,
                 focusNode: searchFocus,
@@ -645,8 +647,8 @@ String _oneLine(String s) {
       : flat;
 }
 
-/// A compact icon button with a tooltip, a 28 px target and a semantics
-/// label; disabled when [onTap] is null.
+/// A compact icon button with a tooltip, a [TapTargetContext.tapTarget]
+/// target and a semantics label; disabled when [onTap] is null.
 class ExplorerIconButton extends StatelessWidget {
   /// Creates a button.
   const ExplorerIconButton({
@@ -675,12 +677,13 @@ class ExplorerIconButton extends StatelessWidget {
         enabled: onTap != null,
         label: tooltip,
         excludeSemantics: true,
+        onTap: onTap,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(4),
           child: SizedBox(
-            width: 28,
-            height: 28,
+            width: context.tapTarget,
+            height: context.tapTarget,
             child: Icon(
               icon,
               size: 14,

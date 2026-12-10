@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_body.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_keyboard.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_header.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_layout.dart';
 import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
@@ -53,6 +55,9 @@ class _QoraPanelState extends State<QoraPanel> {
   /// header can rebuild without remounting the [Overlay] and its focus.
   late final OverlayEntry _contentEntry;
 
+  /// Target of the `/` shortcut.
+  final _search = QuerySearchFocus();
+
   ShellSettings get _settings => widget.settings;
 
   @override
@@ -74,6 +79,7 @@ class _QoraPanelState extends State<QoraPanel> {
   @override
   void dispose() {
     _settings.removeListener(_onSettings);
+    _search.dispose();
     super.dispose();
   }
 
@@ -181,9 +187,16 @@ class _QoraPanelState extends State<QoraPanel> {
           DefaultMaterialLocalizations.delegate,
           DefaultWidgetsLocalizations.delegate,
         ],
-        // Overlay provides the ancestor required by TextField (and other
-        // focus-aware widgets) for selection handles and autocorrect UI.
-        child: Overlay(initialEntries: [_contentEntry]),
+        child: PanelScope<QuerySearchFocus>(
+          notifier: _search,
+          child: PanelShortcuts(
+            onClose: widget.onClose,
+            search: _search,
+            // Overlay provides the ancestor required by TextField (and other
+            // focus-aware widgets) for selection handles and autocorrect UI.
+            child: Overlay(initialEntries: [_contentEntry]),
+          ),
+        ),
       ),
     );
 

@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_keyboard.dart';
 import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
@@ -48,8 +51,23 @@ class _LeftPanelState extends State<LeftPanel>
     });
   }
 
+  QuerySearchFocus? _search;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final search = context.readPanel<QuerySearchFocus>();
+    if (search != _search) {
+      _search?.removeListener(_onSearch);
+      _search = search..addListener(_onSearch);
+    }
+  }
+
+  void _onSearch() => _tabController.index = 0;
+
   @override
   void dispose() {
+    _search?.removeListener(_onSearch);
     _tabController.dispose();
     super.dispose();
   }
@@ -59,7 +77,7 @@ class _LeftPanelState extends State<LeftPanel>
     return Column(
       children: [
         SizedBox(
-          height: DevtoolsSpacing.tabHeight,
+          height: math.max(DevtoolsSpacing.tabHeight, context.tapTarget),
           child: TabBar(
             controller: _tabController,
             indicatorSize: TabBarIndicatorSize.tab,

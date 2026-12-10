@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
@@ -57,7 +59,7 @@ class _MutationInspectorState extends State<MutationInspector>
       children: [
         // ── Tab bar ─────────────────────────────────────────────────────────
         SizedBox(
-          height: DevtoolsSpacing.tabHeight,
+          height: math.max(DevtoolsSpacing.tabHeight, context.tapTarget),
           child: TabBar(
             controller: _tabController,
             isScrollable: true,
