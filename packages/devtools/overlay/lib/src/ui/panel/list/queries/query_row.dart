@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
@@ -106,7 +106,7 @@ class _StaleIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = context.watch<PanelClock>().value;
+    final now = context.watchPanel<PanelClock>().value;
     final left = staleAt.difference(now).inMilliseconds;
     return _MetaChip(
       label: 'stale: ',

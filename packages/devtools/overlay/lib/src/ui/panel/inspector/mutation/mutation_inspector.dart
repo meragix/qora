@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/status_badge.dart';
@@ -40,7 +40,7 @@ class _MutationInspectorState extends State<MutationInspector>
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationInspectorNotifier>();
+    final notifier = context.watchPanel<MutationInspectorNotifier>();
     final detail = notifier.detail;
 
     if (detail == null) {

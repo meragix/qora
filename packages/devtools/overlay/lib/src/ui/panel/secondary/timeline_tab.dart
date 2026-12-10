@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
@@ -32,7 +32,7 @@ class _TimelineTabState extends State<TimelineTab> {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<TimelineNotifier>();
+    final notifier = context.watchPanel<TimelineNotifier>();
     final events = notifier.filteredEvents;
 
     return ColoredBox(

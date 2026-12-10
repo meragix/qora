@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_status_color.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
@@ -18,7 +18,7 @@ class QueueInspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationQueueNotifier>();
+    final notifier = context.watchPanel<MutationQueueNotifier>();
     final entry = notifier.selected;
 
     if (entry == null) {

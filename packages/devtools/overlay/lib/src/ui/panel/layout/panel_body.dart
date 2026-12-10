@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
@@ -7,6 +6,7 @@ import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_panel.dar
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_layout.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/left_panel.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
 
@@ -42,15 +42,15 @@ class _PanelBodyState extends State<PanelBody> {
           () => _inspector = InspectorKind.values[index],
         ),
         onQueryTap: (query) {
-          context.read<QueriesController>().select(query.id);
+          context.readPanel<QueriesController>().select(query.id);
           _showInspector(InspectorKind.query);
         },
         onMutationTap: (mutation) {
-          context.read<MutationInspectorNotifier>().select(mutation);
+          context.readPanel<MutationInspectorNotifier>().select(mutation);
           _showInspector(InspectorKind.mutation);
         },
         onQueueEntryTap: (entry) {
-          context.read<MutationQueueNotifier>().select(entry);
+          context.readPanel<MutationQueueNotifier>().select(entry);
           _showInspector(InspectorKind.queue);
         },
       ),

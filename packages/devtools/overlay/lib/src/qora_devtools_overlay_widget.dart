@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
@@ -11,6 +10,7 @@ import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 
 /// The Qora DevTools overlay: a floating button over [child] that opens a
 /// panel with the queries, mutations, queue and timeline of [client].
@@ -192,17 +192,24 @@ class _PanelScopeState extends State<_PanelScope> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        Provider<QoraClient>.value(value: widget.client),
-        ChangeNotifierProvider.value(value: _queries),
-        ChangeNotifierProvider.value(value: _mutations),
-        ChangeNotifierProvider.value(value: _mutationInspector),
-        ChangeNotifierProvider.value(value: _timeline),
-        ChangeNotifierProvider.value(value: _queue),
-        ChangeNotifierProvider.value(value: _clock),
-      ],
-      child: widget.child,
+    return PanelScope<QueriesController>(
+      notifier: _queries,
+      child: PanelScope<MutationsNotifier>(
+        notifier: _mutations,
+        child: PanelScope<MutationInspectorNotifier>(
+          notifier: _mutationInspector,
+          child: PanelScope<TimelineNotifier>(
+            notifier: _timeline,
+            child: PanelScope<MutationQueueNotifier>(
+              notifier: _queue,
+              child: PanelScope<PanelClock>(
+                notifier: _clock,
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

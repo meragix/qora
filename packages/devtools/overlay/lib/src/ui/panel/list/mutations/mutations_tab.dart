@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/mutations/mutation_row.dart';
+import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/panel_section.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
@@ -38,10 +38,11 @@ class _MutationsTabState extends State<MutationsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<MutationsNotifier>();
+    final notifier = context.watchPanel<MutationsNotifier>();
     final mutations = notifier.mutations.reversed.toList();
     // Drive active highlight from the notifier so it survives tab switches.
-    final selectedId = context.watch<MutationInspectorNotifier>().selected?.id;
+    final selectedId =
+        context.watchPanel<MutationInspectorNotifier>().selected?.id;
 
     if (mutations.isEmpty) {
       return const EmptyState(message: 'No mutations yet');
