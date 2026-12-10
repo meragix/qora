@@ -5,9 +5,8 @@ import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/status_badge.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Inspector detail view for a selected mutation.
@@ -42,12 +41,13 @@ class _MutationInspectorState extends State<MutationInspector>
   Widget build(BuildContext context) {
     final notifier = context.watchPanel<MutationInspectorNotifier>();
     final detail = notifier.detail;
+    final theme = DevtoolsTheme.of(context);
 
     if (detail == null) {
-      return const Center(
+      return Center(
         child: Text(
           'Select a mutation to inspect',
-          style: TextStyle(color: DevtoolsColors.textMuted, fontSize: 13),
+          style: TextStyle(color: theme.colors.textMuted, fontSize: 13),
         ),
       );
     }
@@ -65,7 +65,7 @@ class _MutationInspectorState extends State<MutationInspector>
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
             tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DETAILS')],
-            labelStyle: DevtoolsTypography.tab,
+            labelStyle: theme.text.tab,
           ),
         ),
 
@@ -85,12 +85,12 @@ class _MutationInspectorState extends State<MutationInspector>
                       child: Container(
                         padding: [8, 10].edgeInsetsVH,
                         decoration: BoxDecoration(
-                          color: DevtoolsColors.panelSecondaryBackground,
+                          color: theme.colors.panelSecondary,
                           borderRadius: 4.borderRadiusA,
                         ),
                         child: Text(
                           detail.key!.fmtKey(),
-                          style: DevtoolsTypography.code,
+                          style: theme.text.code,
                         ),
                       ),
                     ),

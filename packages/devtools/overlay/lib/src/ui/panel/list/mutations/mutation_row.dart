@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 class MutationRow extends StatelessWidget {
@@ -22,16 +21,17 @@ class MutationRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return InkWell(
       onTap: onTap,
-      hoverColor: DevtoolsColors.rowHover,
+      hoverColor: theme.colors.rowHover,
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? DevtoolsColors.rowSelected : Colors.transparent,
+          color: isSelected ? theme.colors.rowSelected : Colors.transparent,
           border: Border(
             left: isSelected
-                ? const BorderSide(
-                    color: DevtoolsColors.accent,
+                ? BorderSide(
+                    color: theme.colors.accent,
                     width: 2,
                   )
                 : BorderSide.none,
@@ -53,27 +53,26 @@ class MutationRow extends StatelessWidget {
                         : mutation.id,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DevtoolsTypography.queryKey,
+                    style: theme.text.queryKey,
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Row(
                       children: [
-                        const Icon(Icons.access_time_rounded,
-                            size: 13, color: DevtoolsColors.textDisabled),
+                        Icon(Icons.access_time_rounded,
+                            size: 13, color: theme.colors.textDisabled),
                         const SizedBox(width: 3),
                         Text(
                           mutation.timestampMs.fmtTimeAgo(),
-                          style: const TextStyle(
-                              fontSize: 10, color: DevtoolsColors.textDisabled),
+                          style: TextStyle(
+                              fontSize: 10, color: theme.colors.textDisabled),
                         ),
                         if (elapsedMs != null) ...[
                           const SizedBox(width: 12),
                           Text(
                             '${elapsedMs}ms',
-                            style: const TextStyle(
-                                fontSize: 10,
-                                color: DevtoolsColors.textDisabled),
+                            style: TextStyle(
+                                fontSize: 10, color: theme.colors.textDisabled),
                           ),
                         ],
                       ],
@@ -101,12 +100,15 @@ class MutationRow extends StatelessWidget {
 // ── Status enum ──────────────────────────────────────────────────────────────
 
 enum _MutationStatus {
-  pending(DevtoolsColors.statusFetching),
-  success(DevtoolsColors.statusFresh),
-  error(DevtoolsColors.statusError);
+  pending,
+  success,
+  error;
 
-  const _MutationStatus(this.color);
-  final Color color;
+  Color color(DevtoolsColorTokens colors) => switch (this) {
+        pending => colors.statusFetching,
+        success => colors.statusFresh,
+        error => colors.statusError,
+      };
 }
 
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
@@ -123,7 +125,7 @@ class _StatusDot extends StatelessWidget {
       width: 10,
       height: 10,
       decoration: BoxDecoration(
-        color: status.color,
+        color: status.color(DevtoolsTheme.of(context).colors),
         shape: BoxShape.circle,
       ),
     );

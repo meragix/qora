@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Counter on the [QoraFab]: the number of fetches running in [client].
 ///
@@ -13,6 +14,7 @@ class FabBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DevtoolsTheme.of(context).colors;
     return StreamBuilder<int>(
       initialData: client.isFetchingCount,
       stream: client.fetchingCountStream,
@@ -25,15 +27,15 @@ class FabBadge extends StatelessWidget {
           child: Container(
             width: DevtoolsSpacing.lg,
             height: DevtoolsSpacing.lg,
-            decoration: const BoxDecoration(
-              color: Color(0xFF3B82F6),
+            decoration: BoxDecoration(
+              color: colors.statusFetching,
               shape: BoxShape.circle,
             ),
             child: Center(
               child: Text(
                 '$count',
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: colors.onAccent,
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
                 ),

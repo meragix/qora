@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- A light theme that follows the platform brightness.
+
 ### Removed
 
 - `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.

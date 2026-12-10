@@ -5,7 +5,7 @@ import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart
 import 'package:qora_devtools_overlay/src/ui/panel/list/mutations/mutations_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 class LeftPanel extends StatefulWidget {
@@ -64,7 +64,7 @@ class _LeftPanelState extends State<LeftPanel>
               Tab(text: 'MUTATIONS'),
               Tab(text: 'QUEUE'),
             ],
-            labelStyle: DevtoolsTypography.tab,
+            labelStyle: DevtoolsTheme.of(context).text.tab,
           ),
         ),
         Expanded(

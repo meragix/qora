@@ -8,7 +8,7 @@ import 'package:qora_devtools_overlay/src/ui/panel/list/left_panel.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 class PanelBody extends StatefulWidget {
   const PanelBody({super.key});
@@ -64,10 +64,10 @@ class _PanelBodyState extends State<PanelBody> {
         child: Column(children: [
           SizedBox(
             height: DevtoolsSpacing.tabHeight,
-            child: const TabBar(
+            child: TabBar(
               indicatorSize: TabBarIndicatorSize.tab,
-              tabs: [Tab(text: 'TIMELINE')],
-              labelStyle: DevtoolsTypography.tab,
+              tabs: const [Tab(text: 'TIMELINE')],
+              labelStyle: DevtoolsTheme.of(context).text.tab,
             ),
           ),
           const Expanded(child: TimelineTab()),

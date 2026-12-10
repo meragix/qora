@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 class _Todo {
   const _Todo(this.title);
@@ -187,6 +188,18 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('1'), findsNothing);
+  });
+
+  testWidgets('the panel follows a light platform brightness', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await openPanel(tester);
+
+    final panels = tester.widgetList<Material>(find.byType(Material));
+    expect(
+      panels.map((m) => m.color),
+      contains(DevtoolsColorTokens.light.panel),
+    );
   });
 
   testWidgets('no action or tab that does nothing is shown', (tester) async {

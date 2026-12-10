@@ -8,9 +8,8 @@ import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Inspector detail view for the selected query.
@@ -49,6 +48,7 @@ class _QueryInspectorState extends State<QueryInspector>
     if (query == null) {
       return const EmptyState(message: 'Select a query to inspect');
     }
+    final theme = DevtoolsTheme.of(context);
 
     return Column(
       children: [
@@ -62,7 +62,7 @@ class _QueryInspectorState extends State<QueryInspector>
             labelPadding: 12.edgeInsetsH,
             tabAlignment: TabAlignment.start,
             tabs: const [Tab(text: 'OVERVIEW'), Tab(text: 'DATA')],
-            labelStyle: DevtoolsTypography.tab,
+            labelStyle: theme.text.tab,
           ),
         ),
         Expanded(
@@ -76,7 +76,7 @@ class _QueryInspectorState extends State<QueryInspector>
                   width: double.infinity,
                   padding: 12.edgeInsetsA,
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .3),
+                    color: theme.colors.scrim,
                     borderRadius: 8.borderRadiusA,
                   ),
                   child: JsonViewer(
@@ -108,6 +108,8 @@ class _Overview extends StatelessWidget {
     final staleAt = query.staleAt;
     final error = s.state.errorOrNull;
     final editable = controller.canEditSelected;
+    final theme = DevtoolsTheme.of(context);
+    final colors = theme.colors;
 
     return ListView(
       padding: 12.edgeInsetsA,
@@ -117,10 +119,10 @@ class _Overview extends StatelessWidget {
           child: Container(
             padding: [8, 10].edgeInsetsVH,
             decoration: BoxDecoration(
-              color: DevtoolsColors.panelSecondaryBackground,
+              color: colors.panelSecondary,
               borderRadius: 4.borderRadiusA,
             ),
-            child: Text(query.id.key.fmtKey(), style: DevtoolsTypography.code),
+            child: Text(query.id.key.fmtKey(), style: theme.text.code),
           ),
         ),
         InspectorSection(
@@ -132,26 +134,26 @@ class _Overview extends StatelessWidget {
               InspectorActionButton(
                 label: 'Invalidate',
                 icon: LucideIcons.circleAlert,
-                accentColor: DevtoolsColors.zinc700,
+                accentColor: colors.surfaceStrong,
                 onTap: controller.invalidate,
               ),
               if (editable) ...[
                 InspectorActionButton(
                   label: 'Remove',
                   icon: LucideIcons.trash2,
-                  accentColor: const Color(0xFFB91C1C),
+                  accentColor: colors.danger,
                   onTap: controller.remove,
                 ),
                 InspectorActionButton(
                   label: 'Mark Stale',
                   icon: LucideIcons.clockArrowDown,
-                  accentColor: const Color(0xFFB45309),
+                  accentColor: colors.statusStale,
                   onTap: controller.markStale,
                 ),
                 InspectorActionButton(
                   label: 'Simulate Error',
                   icon: LucideIcons.circleX,
-                  accentColor: const Color(0xFFC2410C),
+                  accentColor: colors.warning,
                   onTap: controller.simulateError,
                 ),
               ],
@@ -166,7 +168,7 @@ class _Overview extends StatelessWidget {
               InspectorMetaRow(
                 'Status:',
                 query.status.name,
-                valueColor: queryStatusColor(query.status),
+                valueColor: queryStatusColor(query.status, colors),
               ),
               InspectorMetaRow(
                   'State:', '${s.state.runtimeType}'.split('<').first),
@@ -176,16 +178,15 @@ class _Overview extends StatelessWidget {
                 InspectorMetaRow(
                   'Is Stale:',
                   '${s.isStale}',
-                  valueColor: s.isStale
-                      ? DevtoolsColors.statusStale
-                      : DevtoolsColors.textDisabled,
+                  valueColor:
+                      s.isStale ? colors.statusStale : colors.textDisabled,
                 ),
               if (s.isInfinite) const InspectorMetaRow('Kind:', 'infinite'),
               if (error != null)
                 InspectorMetaRow(
                   'Error:',
                   '$error',
-                  valueColor: DevtoolsColors.statusError,
+                  valueColor: colors.statusError,
                 ),
             ],
           ),

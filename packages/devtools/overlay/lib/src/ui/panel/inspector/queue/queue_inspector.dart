@@ -8,8 +8,7 @@ import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 
 /// Details of the selected call of the mutation queue.
@@ -32,19 +31,20 @@ class QueueInspector extends StatelessWidget {
     }
 
     final error = entry.lastError;
+    final theme = DevtoolsTheme.of(context);
     return ListView(
       padding: 12.edgeInsetsA,
       children: [
         InspectorSection(
           label: 'MUTATION KEY',
-          child: Text(entry.key, style: DevtoolsTypography.code),
+          child: Text(entry.key, style: theme.text.code),
         ),
         InspectorSection(
           label: 'STATUS',
           child: Text(
             entry.status.name.toUpperCase(),
-            style: DevtoolsTypography.code.copyWith(
-              color: queueStatusColor(entry.status),
+            style: theme.text.code.copyWith(
+              color: queueStatusColor(entry.status, theme.colors),
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -66,8 +66,7 @@ class QueueInspector extends StatelessWidget {
             label: 'LAST ERROR',
             child: SelectableText(
               '$error',
-              style: DevtoolsTypography.code
-                  .copyWith(color: DevtoolsColors.red400),
+              style: theme.text.code.copyWith(color: theme.colors.danger),
             ),
           ),
         InspectorSection(

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 // Internal shared widgets for the query and mutation inspector panels.
 // Not exported from the library barrel.
@@ -25,6 +24,7 @@ class InspectorSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -32,10 +32,10 @@ class InspectorSection extends StatelessWidget {
         children: [
           Text(
             label,
-            style: DevtoolsTypography.smallMuted.copyWith(
+            style: theme.text.smallMuted.copyWith(
               fontWeight: FontWeight.w500,
               letterSpacing: 0.5,
-              color: DevtoolsColors.textDisabled,
+              color: theme.colors.textDisabled,
             ),
           ),
           const SizedBox(height: 8),
@@ -58,20 +58,21 @@ class InspectorMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return Padding(
       padding: 6.edgeInsetsB,
       child: Row(
         children: [
           SizedBox(
             width: 110,
-            child: Text(label, style: DevtoolsTypography.smallMuted),
+            child: Text(label, style: theme.text.smallMuted),
           ),
           Expanded(
             child: Text(
               value,
               style: valueColor != null
-                  ? DevtoolsTypography.code.copyWith(color: valueColor)
-                  : DevtoolsTypography.code,
+                  ? theme.text.code.copyWith(color: valueColor)
+                  : theme.text.code,
             ),
           ),
         ],
@@ -107,6 +108,16 @@ class _InspectorActionButtonState extends State<InspectorActionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
+    // The fill can be light or dark in either theme (a neutral grey in light
+    // mode, a saturated accent in dark mode), so the label contrasts with the
+    // fill rather than with the panel.
+    final fill = widget.accentColor;
+    final foreground = fill == null
+        ? theme.colors.textPrimary
+        : ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
+            ? DevtoolsColorTokens.dark.textPrimary
+            : DevtoolsColorTokens.light.textPrimary;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -127,12 +138,12 @@ class _InspectorActionButtonState extends State<InspectorActionButton> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(widget.icon, size: 12, color: Colors.white),
+                Icon(widget.icon, size: 12, color: foreground),
                 const SizedBox(width: 4),
                 Text(
                   widget.label,
-                  style: DevtoolsTypography.smallMuted.copyWith(
-                    color: Colors.white,
+                  style: theme.text.smallMuted.copyWith(
+                    color: foreground,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

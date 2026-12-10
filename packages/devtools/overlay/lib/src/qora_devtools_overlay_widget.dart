@@ -11,6 +11,7 @@ import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// The Qora DevTools overlay: a floating button over [child] that opens a
 /// panel with the queries, mutations, queue and timeline of [client].
@@ -121,19 +122,23 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
         children: [
           widget.child,
           if (_panelOpen)
-            _PanelScope(
-              // A new client rebuilds the panel state on it.
-              key: ValueKey((widget.client, _recorder)),
-              client: widget.client,
-              recorder: _recorder,
-              child: QoraPanel(
-                onClose: () => setState(() => _panelOpen = false),
+            DevtoolsTheme.platform(
+              child: _PanelScope(
+                // A new client rebuilds the panel state on it.
+                key: ValueKey((widget.client, _recorder)),
+                client: widget.client,
+                recorder: _recorder,
+                child: QoraPanel(
+                  onClose: () => setState(() => _panelOpen = false),
+                ),
               ),
             )
           else
-            QoraFab(
-              client: widget.client,
-              onTap: () => setState(() => _panelOpen = true),
+            DevtoolsTheme.platform(
+              child: QoraFab(
+                client: widget.client,
+                onTap: () => setState(() => _panelOpen = true),
+              ),
             ),
         ],
       ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 const double kMobileBreakpoint = 600.0;
 
@@ -230,6 +230,7 @@ class _ResizeDividerState extends State<_ResizeDivider> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DevtoolsTheme.of(context).colors;
     return MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
       onEnter: (_) => setState(() => _hovered = true),
@@ -242,9 +243,7 @@ class _ResizeDividerState extends State<_ResizeDivider> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           width: _kDividerHitWidth,
-          color: _active
-              ? DevtoolsColors.accent.withValues(alpha: .6)
-              : DevtoolsColors.border,
+          color: _active ? colors.accent.withValues(alpha: .6) : colors.border,
         ),
       ),
     );
@@ -350,26 +349,25 @@ class _MobileNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DevtoolsTheme.of(context).colors;
     return Container(
       height: 40,
-      color: DevtoolsColors.background,
+      color: colors.background,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children: [
         GestureDetector(
           onTap: onBack,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.chevron_left_rounded,
-                color: DevtoolsColors.accent, size: 20),
-            Text('Back',
-                style: TextStyle(color: DevtoolsColors.accent, fontSize: 13)),
+            Icon(Icons.chevron_left_rounded, color: colors.accent, size: 20),
+            Text('Back', style: TextStyle(color: colors.accent, fontSize: 13)),
           ]),
         ),
         Expanded(
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: DevtoolsColors.textPrimary,
+            style: TextStyle(
+              color: colors.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -381,10 +379,9 @@ class _MobileNavBar extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(
                 forwardLabel ?? 'Next',
-                style: TextStyle(color: DevtoolsColors.accent, fontSize: 13),
+                style: TextStyle(color: colors.accent, fontSize: 13),
               ),
-              Icon(Icons.chevron_right_rounded,
-                  color: DevtoolsColors.accent, size: 20),
+              Icon(Icons.chevron_right_rounded, color: colors.accent, size: 20),
             ]),
           )
         else

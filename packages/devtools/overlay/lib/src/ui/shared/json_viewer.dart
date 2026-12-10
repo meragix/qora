@@ -4,18 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
-
-class _C {
-  static const null_ = DevtoolsColors.accent;
-  static const string_ = DevtoolsColors.green400;
-  static const number_ = DevtoolsColors.blue400;
-  static const bool_ = DevtoolsColors.orange400;
-  static const key_ = DevtoolsColors.cyan400;
-  static const bracket_ = DevtoolsColors.zinc500;
-  static const chevron_ = DevtoolsColors.zinc500;
-}
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Longest string shown in full; longer ones are cut, the copy button keeps
 /// the whole value.
@@ -104,7 +93,7 @@ class _JsonViewerState extends State<JsonViewer> {
   /// a nested path.
   static String _child(String path, String key) => '$path/${key.length}:$key';
 
-  List<_Line> _flatten() {
+  List<_Line> _flatten(DevtoolsColorTokens colors) {
     final lines = <_Line>[];
     void visit(Object? value, int depth, String? key, String path, bool last) {
       if (value is Map || value is List) {
@@ -113,7 +102,8 @@ class _JsonViewerState extends State<JsonViewer> {
         final open = isList ? '[' : '{';
         final close = isList ? ']' : '}';
         if (length == 0) {
-          lines.add(_Line.leaf(depth, key, '$open$close', _C.bracket_, last));
+          lines.add(_Line.leaf(
+              depth, key, '$open$close', colors.jsonPunctuation, last));
           return;
         }
         if (!_isOpen(path, depth)) {
@@ -124,10 +114,19 @@ class _JsonViewerState extends State<JsonViewer> {
             path,
             open: false,
             last: last,
+            color: colors.jsonPunctuation,
           ));
           return;
         }
-        lines.add(_Line.branch(depth, key, open, path, open: true, last: true));
+        lines.add(_Line.branch(
+          depth,
+          key,
+          open,
+          path,
+          open: true,
+          last: true,
+          color: colors.jsonPunctuation,
+        ));
         if (isList) {
           for (var i = 0; i < length; i++) {
             visit(
@@ -141,18 +140,18 @@ class _JsonViewerState extends State<JsonViewer> {
                 i == entries.length - 1);
           }
         }
-        lines.add(_Line.leaf(depth, null, close, _C.bracket_, last));
+        lines.add(_Line.leaf(depth, null, close, colors.jsonPunctuation, last));
         return;
       }
       final (text, color) = switch (value) {
-        null => ('null', _C.null_),
-        bool() => ('$value', _C.bool_),
-        num() => ('$value', _C.number_),
+        null => ('null', colors.jsonNull),
+        bool() => ('$value', colors.jsonBool),
+        num() => ('$value', colors.jsonNumber),
         String() => (
             '"${value.length > _maxStringPreview ? '${value.substring(0, _maxStringPreview)}…' : value}"',
-            _C.string_,
+            colors.jsonString,
           ),
-        _ => ('$value', _C.string_),
+        _ => ('$value', colors.jsonString),
       };
       lines.add(_Line.leaf(depth, key, text, color, last));
     }
@@ -164,20 +163,21 @@ class _JsonViewerState extends State<JsonViewer> {
   void _copy() =>
       Clipboard.setData(ClipboardData(text: jsonViewerCopyText(_value)));
 
-  Widget _buildLine(_Line line) {
-    final style = DevtoolsTypography.code;
+  Widget _buildLine(_Line line, DevtoolsThemeData theme) {
+    final colors = theme.colors;
+    final style = theme.text.code;
     final content = Text.rich(
       TextSpan(
         children: [
           if (line.depth > _maxIndentDepth)
             TextSpan(
               text: '${line.depth} ',
-              style: style.copyWith(color: _C.chevron_),
+              style: style.copyWith(color: colors.jsonPunctuation),
             ),
           if (line.key != null)
             TextSpan(
               text: '${line.key}: ',
-              style: style.copyWith(color: _C.key_),
+              style: style.copyWith(color: colors.jsonKey),
             ),
           TextSpan(text: line.text, style: style.copyWith(color: line.color)),
           if (!line.last) TextSpan(text: ',', style: style),
@@ -205,7 +205,7 @@ class _JsonViewerState extends State<JsonViewer> {
                       ? LucideIcons.chevronDown
                       : LucideIcons.chevronRight,
                   size: 14,
-                  color: _C.chevron_,
+                  color: colors.jsonPunctuation,
                 ),
               )
             else
@@ -228,17 +228,19 @@ class _JsonViewerState extends State<JsonViewer> {
 
   @override
   Widget build(BuildContext context) {
-    final lines = _flatten();
+    final theme = DevtoolsTheme.of(context);
+    final colors = theme.colors;
+    final lines = _flatten(colors);
     final body = widget.virtualized
         ? ListView.builder(
             itemExtent: _lineHeight,
             itemCount: lines.length,
-            itemBuilder: (_, i) => _buildLine(lines[i]),
+            itemBuilder: (_, i) => _buildLine(lines[i], theme),
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: [for (final line in lines) _buildLine(line)],
+            children: [for (final line in lines) _buildLine(line, theme)],
           );
 
     return MouseRegion(
@@ -256,14 +258,14 @@ class _JsonViewerState extends State<JsonViewer> {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: DevtoolsColors.zinc800,
+                    color: colors.surfaceRaised,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: DevtoolsColors.zinc700),
+                    border: Border.all(color: colors.border),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     LucideIcons.copy,
                     size: 12,
-                    color: DevtoolsColors.textMuted,
+                    color: colors.textMuted,
                   ),
                 ),
               ),
@@ -287,7 +289,8 @@ class _Line {
     this.path, {
     required this.open,
     required this.last,
-  }) : color = _C.bracket_;
+    required this.color,
+  });
 
   final int depth;
   final String? key;

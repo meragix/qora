@@ -1,8 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_typography.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// Renders a JSON-encoded query key as a horizontal breadcrumb of pills.
 ///
@@ -39,6 +38,7 @@ class BreadcrumbKey extends StatelessWidget {
   Widget build(BuildContext context) {
     final segs = _segments();
     if (segs.isEmpty) return const SizedBox.shrink();
+    final colors = DevtoolsTheme.of(context).colors;
 
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -48,10 +48,10 @@ class BreadcrumbKey extends StatelessWidget {
         for (var i = 0; i < segs.length; i++) ...[
           _Pill(text: segs[i], style: style),
           if (i < segs.length - 1)
-            const Text(
+            Text(
               '›',
               style: TextStyle(
-                color: DevtoolsColors.textMuted,
+                color: colors.textMuted,
                 fontSize: 10,
                 fontFamily: 'monospace',
               ),
@@ -70,15 +70,16 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: DevtoolsColors.zinc800,
+        color: theme.colors.surfaceRaised,
         borderRadius: BorderRadius.circular(3),
       ),
       child: Text(
         text,
-        style: DevtoolsTypography.queryKey.copyWith(fontSize: 11).merge(style),
+        style: theme.text.queryKey.copyWith(fontSize: 11).merge(style),
       ),
     );
   }

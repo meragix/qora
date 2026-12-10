@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_header.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_body.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_colors.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
-/// The main DevTools panel: a dark sheet anchored to the bottom of the screen.
+/// The main DevTools panel: a sheet anchored to the bottom of the screen,
+/// in the [DevtoolsTheme] above it.
 ///
 /// The expand button in [PanelHeader] toggles between 60 % height (normal)
 /// and 95 % height (expanded), animated with [AnimatedPositioned].
@@ -56,6 +57,9 @@ class _QoraPanelState extends State<QoraPanel> {
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.sizeOf(context).height;
     final height = screenHeight * (_expanded ? 0.95 : 0.60);
+    final theme = DevtoolsTheme.of(context);
+    final colors = theme.colors;
+    final isLight = theme.brightness == Brightness.light;
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -64,39 +68,48 @@ class _QoraPanelState extends State<QoraPanel> {
       right: 0,
       height: height,
       child: Material(
-        color: DevtoolsColors.panelBackground,
+        color: colors.panel,
         elevation: DevtoolsSpacing.sm,
         child: Theme(
           data: ThemeData(
             useMaterial3: true,
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: DevtoolsColors.background,
-            colorScheme: ColorScheme.dark(
-              primary: DevtoolsColors.accent,
-              onPrimary: Colors.white,
-              surface: DevtoolsColors.panelBackground,
-              onSurface: DevtoolsColors.textPrimary,
-              error: DevtoolsColors.statusError,
-              onError: Colors.white,
-            ),
-            disabledColor: DevtoolsColors.divider,
-            cardColor: DevtoolsColors.panelBackground,
+            brightness: theme.brightness,
+            scaffoldBackgroundColor: colors.background,
+            colorScheme: isLight
+                ? ColorScheme.light(
+                    primary: colors.accent,
+                    onPrimary: colors.onAccent,
+                    surface: colors.panel,
+                    onSurface: colors.textPrimary,
+                    error: colors.statusError,
+                    onError: colors.onAccent,
+                  )
+                : ColorScheme.dark(
+                    primary: colors.accent,
+                    onPrimary: colors.onAccent,
+                    surface: colors.panel,
+                    onSurface: colors.textPrimary,
+                    error: colors.statusError,
+                    onError: colors.onAccent,
+                  ),
+            disabledColor: colors.divider,
+            cardColor: colors.panel,
             tabBarTheme: TabBarThemeData(
-              labelColor: DevtoolsColors.textPrimary,
-              unselectedLabelColor: DevtoolsColors.textMuted,
-              indicatorColor: DevtoolsColors.accent,
-              dividerColor: DevtoolsColors.border,
+              labelColor: colors.textPrimary,
+              unselectedLabelColor: colors.textMuted,
+              indicatorColor: colors.accent,
+              dividerColor: colors.border,
             ),
             scrollbarTheme: ScrollbarThemeData(
-              thumbColor: WidgetStateProperty.all(DevtoolsColors.border),
-              trackColor: WidgetStateProperty.all(DevtoolsColors.background),
+              thumbColor: WidgetStateProperty.all(colors.border),
+              trackColor: WidgetStateProperty.all(colors.background),
             ),
-            dividerTheme: const DividerThemeData(
-              color: DevtoolsColors.border,
+            dividerTheme: DividerThemeData(
+              color: colors.border,
               thickness: 1,
             ),
             iconTheme: IconThemeData(
-              color: DevtoolsColors.textMuted,
+              color: colors.textMuted,
             ),
           ),
           child: Localizations(
