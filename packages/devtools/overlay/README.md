@@ -14,7 +14,9 @@ Zero overhead in release builds: `QoraDevtoolsOverlay` returns its `child` uncha
 - **Queries**: one row per cache entry, infinite queries included, with its status (fetching, paused, error, inactive, stale, fresh), observers and time left before it goes stale. Details show the cached data in a searchable explorer (copy value or path, edit JSON leaves), the options and the cache metadata, with Invalidate, Reset, Remove, Trigger loading, Trigger error and Restore actions.
 - **Mutations**: pending and settled mutations, with their variables, result or error, and duration.
 - **Queue**: the calls waiting in `client.mutationQueue` (Qora 1.4): status (queued, sending, blocked, held, failed), attempts, scope, last error and variables. Read only: retrying or discarding stays in the app.
-- **Timeline**: fetches, cancellations, invalidations, `setQueryData` writes, mutations and cache clears, in order.
+- **Timeline**: fetches, cancellations, invalidations, `setQueryData` writes, mutations and cache clears, in order. Pausing keeps the new events aside until you resume.
+
+On desktop, Escape closes the panel and `/` focuses the query search. On touch screens, controls have 48 dp targets.
 
 ## Getting started
 

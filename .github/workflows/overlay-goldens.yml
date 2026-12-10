@@ -1,0 +1,43 @@
+name: qora_devtools_overlay goldens
+
+# Renders the overlay goldens on Linux, as CI compares them, and uploads
+# them as the "overlay-goldens" artifact. It commits nothing: after a
+# visual change, download the artifact, review the images and commit them
+# to packages/devtools/overlay/test/goldens/.
+
+on:
+  push:
+    paths:
+      - "packages/devtools/overlay/**"
+      - ".github/workflows/overlay-goldens.yml"
+  workflow_dispatch:
+
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Same version as _flutter_package.yml: pixels depend on it.
+          flutter-version: 3.47.5
+          cache: true
+
+      - name: Install Melos
+        run: dart pub global activate melos 7.4.0
+
+      - name: Bootstrap
+        run: melos bootstrap
+
+      - name: Render goldens
+        working-directory: packages/devtools/overlay
+        run: flutter test --update-goldens test/panel_golden_test.dart
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overlay-goldens
+          path: packages/devtools/overlay/test/goldens/*.png
+          if-no-files-found: error

@@ -12,7 +12,8 @@ typedef EventStyle = ({IconData icon, Color color});
 /// Timeline tab: column 3, first tab of the Mutations panel.
 ///
 /// Shows all [TimelineEvent]s in reverse-chronological order with a filter
-/// input, pause toggle, and clear button. Reads [TimelineNotifier] from the
+/// input, pause toggle, and clear button. While paused, a pill counts the
+/// buffered events and resumes on tap. Reads [TimelineNotifier] from the
 /// widget tree.
 class TimelineTab extends StatefulWidget {
   const TimelineTab({super.key});
@@ -35,6 +36,7 @@ class _TimelineTabState extends State<TimelineTab> {
     final notifier = context.watchPanel<TimelineNotifier>();
     final events = notifier.filteredEvents;
     final colors = DevtoolsTheme.of(context).colors;
+    final target = context.tapTarget;
 
     return ColoredBox(
       color: colors.background,
@@ -43,10 +45,11 @@ class _TimelineTabState extends State<TimelineTab> {
           // ── Toolbar ────────────────────────────────────────────────
           LayoutBuilder(
             builder: (context, constraints) {
-              // Buttons: 2 × 26px + 1 gap × 4px = 56px; add 4px gap after filter = 60px fixed.
-              // Give the filter field whatever remains (clamped 0–100), hide it below 40px.
-              final filterWidth =
-                  (constraints.maxWidth - 16 - 60).clamp(0.0, 100.0);
+              // Two buttons, the gap between them and the gap after the
+              // filter are fixed; the filter takes what remains, up to 100
+              // px, and hides below 40 px.
+              final filterWidth = (constraints.maxWidth - 16 - target * 2 - 8)
+                  .clamp(0.0, 100.0);
               final showFilter = filterWidth >= 40;
               return Container(
                 padding: [6, 8].edgeInsetsVH,
@@ -70,7 +73,7 @@ class _TimelineTabState extends State<TimelineTab> {
                     if (showFilter) ...[
                       SizedBox(
                         width: filterWidth,
-                        height: 26,
+                        height: target,
                         child: TextField(
                           controller: _filterController,
                           onChanged: notifier.setFilter,
@@ -92,20 +95,26 @@ class _TimelineTabState extends State<TimelineTab> {
                             prefixIconConstraints: const BoxConstraints(
                                 minWidth: 28, minHeight: 0),
                             suffixIcon: notifier.filter.isNotEmpty
-                                ? GestureDetector(
-                                    onTap: () {
+                                ? IconButton(
+                                    tooltip: 'Clear filter',
+                                    onPressed: () {
                                       _filterController.clear();
                                       notifier.setFilter('');
                                     },
-                                    child: Icon(
+                                    padding: EdgeInsets.zero,
+                                    constraints: BoxConstraints.tightFor(
+                                      width: target,
+                                      height: target,
+                                    ),
+                                    icon: Icon(
                                       LucideIcons.x,
                                       size: 12,
                                       color: colors.textDisabled,
                                     ),
                                   )
                                 : null,
-                            suffixIconConstraints: const BoxConstraints(
-                                minWidth: 28, minHeight: 0),
+                            suffixIconConstraints:
+                                BoxConstraints(minWidth: target, minHeight: 0),
                             filled: true,
                             fillColor: colors.inputBackground,
                             border: OutlineInputBorder(
@@ -126,10 +135,11 @@ class _TimelineTabState extends State<TimelineTab> {
                       ),
                       const SizedBox(width: 4),
                     ],
+                    // Shows the action, not the state: play while paused.
                     _IconButton(
                       icon: notifier.paused
-                          ? LucideIcons.pause
-                          : LucideIcons.play,
+                          ? LucideIcons.play
+                          : LucideIcons.pause,
                       tooltip: notifier.paused
                           ? 'Resume timeline'
                           : 'Pause timeline',
@@ -151,19 +161,83 @@ class _TimelineTabState extends State<TimelineTab> {
           ),
           // ── List ───────────────────────────────────────────────────
           Expanded(
-            child: ListView.builder(
-              itemCount: events.length,
-              itemBuilder: (context, i) => Column(
-                children: [
-                  TimelineEventRow(event: events[i]),
-                  Divider(
-                      height: DevtoolsSpacing.borderWidth,
-                      color: colors.surfaceRaised),
-                ],
-              ),
+            child: Stack(
+              children: [
+                ListView.builder(
+                  itemCount: events.length,
+                  itemBuilder: (context, i) => Column(
+                    children: [
+                      TimelineEventRow(event: events[i]),
+                      Divider(
+                          height: DevtoolsSpacing.borderWidth,
+                          color: colors.surfaceRaised),
+                    ],
+                  ),
+                ),
+                if (notifier.paused && notifier.pendingCount > 0)
+                  Positioned(
+                    top: 8,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: _NewEventsPill(
+                        count: notifier.pendingCount,
+                        onTap: notifier.togglePause,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Counts the events buffered by the pause; tapping it resumes.
+class _NewEventsPill extends StatelessWidget {
+  const _NewEventsPill({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DevtoolsTheme.of(context);
+    final label = count == 1 ? '1 new event' : '$count new events';
+    return Semantics(
+      button: true,
+      label: '$label, resume timeline',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: theme.colors.accent,
+        shape: const StadiumBorder(),
+        elevation: 2,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Container(
+            constraints: BoxConstraints(minHeight: context.tapTarget),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.arrowUp,
+                    size: 12, color: theme.colors.onAccent),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.text.small.copyWith(
+                    color: theme.colors.onAccent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -358,34 +432,42 @@ class _IconButtonState extends State<_IconButton> {
             ? colors.surfaceRaised
             : colors.panel;
 
+    final target = context.tapTarget;
     return Tooltip(
       message: widget.tooltip,
       waitDuration: const Duration(milliseconds: 500),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(6),
-              border: widget.isActive
-                  ? Border.all(color: accent.withValues(alpha: 0.3), width: 1)
-                  : null,
-            ),
-            child: Icon(
-              widget.icon,
-              size: 13,
-              color: widget.isActive
-                  ? accent
-                  : _hovered
-                      ? colors.textSecondary
-                      : colors.textDisabled,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
+        excludeSemantics: true,
+        onTap: widget.onTap,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: target,
+              height: target,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(6),
+                border: widget.isActive
+                    ? Border.all(color: accent.withValues(alpha: 0.3), width: 1)
+                    : null,
+              ),
+              child: Icon(
+                widget.icon,
+                size: 13,
+                color: widget.isActive
+                    ? accent
+                    : _hovered
+                        ? colors.textSecondary
+                        : colors.textDisabled,
+              ),
             ),
           ),
         ),

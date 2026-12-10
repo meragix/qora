@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 const double kMobileBreakpoint = 600.0;
@@ -350,18 +353,30 @@ class _MobileNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DevtoolsTheme.of(context).colors;
+    final target = context.tapTarget;
+    Widget button(String label, VoidCallback onTap, List<Widget> children) =>
+        Semantics(
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          onTap: onTap,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: target, minHeight: target),
+              child: Row(mainAxisSize: MainAxisSize.min, children: children),
+            ),
+          ),
+        );
     return Container(
-      height: 40,
+      height: math.max(40, target),
       color: colors.background,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(children: [
-        GestureDetector(
-          onTap: onBack,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.chevron_left_rounded, color: colors.accent, size: 20),
-            Text('Back', style: TextStyle(color: colors.accent, fontSize: 13)),
-          ]),
-        ),
+        button('Back', onBack, [
+          Icon(Icons.chevron_left_rounded, color: colors.accent, size: 20),
+          Text('Back', style: TextStyle(color: colors.accent, fontSize: 13)),
+        ]),
         Expanded(
           child: Text(
             title,
@@ -373,17 +388,14 @@ class _MobileNavBar extends StatelessWidget {
             ),
           ),
         ),
-        if (onForward != null)
-          GestureDetector(
-            onTap: onForward,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(
-                forwardLabel ?? 'Next',
-                style: TextStyle(color: colors.accent, fontSize: 13),
-              ),
-              Icon(Icons.chevron_right_rounded, color: colors.accent, size: 20),
-            ]),
-          )
+        if (onForward case final onForward?)
+          button(forwardLabel ?? 'Next', onForward, [
+            Text(
+              forwardLabel ?? 'Next',
+              style: TextStyle(color: colors.accent, fontSize: 13),
+            ),
+            Icon(Icons.chevron_right_rounded, color: colors.accent, size: 20),
+          ])
         else
           const SizedBox(width: 60),
       ]),

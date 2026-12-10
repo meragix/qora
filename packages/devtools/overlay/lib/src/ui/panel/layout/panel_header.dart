@@ -37,7 +37,9 @@ class PanelHeader extends StatelessWidget {
 
     return Container(
       color: theme.colors.background,
-      height: DevtoolsSpacing.panelHeaderHeight,
+      height: context.tapTarget > DevtoolsSpacing.panelHeaderHeight
+          ? context.tapTarget
+          : DevtoolsSpacing.panelHeaderHeight,
       padding: 16.edgeInsetsH,
       child: Row(
         children: [
@@ -74,7 +76,10 @@ class PanelHeader extends StatelessWidget {
                 size: 16),
             onPressed: onToggleExpand,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: BoxConstraints(
+              minWidth: context.tapTarget,
+              minHeight: context.tapTarget,
+            ),
           ),
           // Close
           IconButton(
@@ -82,7 +87,10 @@ class PanelHeader extends StatelessWidget {
             icon: const Icon(LucideIcons.x, size: 16),
             onPressed: onClose,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: BoxConstraints(
+              minWidth: context.tapTarget,
+              minHeight: context.tapTarget,
+            ),
           ),
         ],
       ),
@@ -111,6 +119,8 @@ class _DockMenu extends StatelessWidget {
       menuChildren: [
         for (final d in PanelDock.values)
           MenuItemButton(
+            // Focus in the menu: Escape then closes the menu, not the panel.
+            autofocus: d == PanelDock.values.first,
             leadingIcon: Icon(_dockIcon(d), size: 14),
             onPressed: () => onChanged?.call(d),
             child: Text(
@@ -127,7 +137,10 @@ class _DockMenu extends StatelessWidget {
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+        constraints: BoxConstraints(
+          minWidth: context.tapTarget,
+          minHeight: context.tapTarget,
+        ),
       ),
     );
   }
@@ -187,38 +200,51 @@ class _StatusChip extends StatelessWidget {
         selected: selected,
         label: 'Filter by $label',
         excludeSemantics: true,
-        child: InkWell(
+        onTap: onTap,
+        // The pill stays small and carries the ink; the target around it
+        // is full size.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: selected ? color.withValues(alpha: .15) : null,
-              border: Border.all(
-                color: selected ? color : theme.colors.border,
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration:
-                      BoxDecoration(color: color, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: theme.text.small.copyWith(
-                    color: selected
-                        ? theme.colors.textPrimary
-                        : theme.colors.textSecondary,
-                    fontWeight: FontWeight.w500,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: context.tapTarget),
+            child: Center(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: selected ? color.withValues(alpha: .15) : null,
+                    border: Border.all(
+                      color: selected ? color : theme.colors.border,
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration:
+                            BoxDecoration(color: color, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: theme.text.small.copyWith(
+                          color: selected
+                              ? theme.colors.textPrimary
+                              : theme.colors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -248,6 +274,8 @@ class _SettingsMenu extends StatelessWidget {
         ),
         for (final pref in ThemePreference.values)
           MenuItemButton(
+            // Focus in the menu: Escape then closes the menu, not the panel.
+            autofocus: pref == ThemePreference.values.first,
             leadingIcon: check(settings.theme == pref),
             closeOnActivate: false,
             onPressed: () => settings.theme = pref,
@@ -267,7 +295,10 @@ class _SettingsMenu extends StatelessWidget {
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+        constraints: BoxConstraints(
+          minWidth: context.tapTarget,
+          minHeight: context.tapTarget,
+        ),
       ),
     );
   }

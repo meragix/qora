@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_panel.dart';
+import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_keyboard.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/layout/panel_layout.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/left_panel.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
@@ -21,6 +24,30 @@ class _PanelBodyState extends State<PanelBody> {
   PanelScreen _mobileScreen = PanelScreen.list;
 
   InspectorKind _inspector = InspectorKind.query;
+
+  QuerySearchFocus? _search;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final search = context.readPanel<QuerySearchFocus>();
+    if (search != _search) {
+      _search?.removeListener(_onSearch);
+      _search = search..addListener(_onSearch);
+    }
+  }
+
+  @override
+  void dispose() {
+    _search?.removeListener(_onSearch);
+    super.dispose();
+  }
+
+  // The search field lives in the list: bring it back on a phone.
+  void _onSearch() => setState(() {
+        _mobileScreen = PanelScreen.list;
+        _inspector = InspectorKind.query;
+      });
 
   void _showInspector(InspectorKind kind) {
     final isMobile = MediaQuery.sizeOf(context).width < kMobileBreakpoint;
@@ -63,7 +90,7 @@ class _PanelBodyState extends State<PanelBody> {
         length: 1,
         child: Column(children: [
           SizedBox(
-            height: DevtoolsSpacing.tabHeight,
+            height: math.max(DevtoolsSpacing.tabHeight, context.tapTarget),
             child: TabBar(
               indicatorSize: TabBarIndicatorSize.tab,
               tabs: const [Tab(text: 'Timeline')],
