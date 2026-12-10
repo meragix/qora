@@ -157,6 +157,38 @@ class CacheEntry<T> {
     updateState(Failure<T>(error: error, previousData: state.dataOrNull));
   }
 
+  /// Whether [state] can be rebuilt as a `QoraState<T>`: its data and
+  /// previous data, when present, are [T].
+  bool debugAccepts(QoraState<Object?> state) => switch (state) {
+        Initial() => true,
+        Loading(:final previousData) ||
+        Failure(:final previousData) =>
+          previousData == null || previousData is T,
+        Success(:final data) => data is T,
+      };
+
+  /// Replaces the state with [state] rebuilt as a `QoraState<T>`.
+  ///
+  /// Used by [QoraClient.debugSetQueryState], whose caller only knows
+  /// `QoraState<Object?>`. Check [debugAccepts] first: data of another type
+  /// fails the casts.
+  void debugSetState(QoraState<Object?> state) {
+    final QoraState<T> next = switch (state) {
+      Initial() => Initial<T>(),
+      Loading(:final previousData) =>
+        Loading<T>(previousData: previousData as T?),
+      Success(:final data, :final updatedAt) =>
+        Success<T>(data: data as T, updatedAt: updatedAt),
+      Failure(:final error, :final stackTrace, :final previousData) =>
+        Failure<T>(
+          error: error,
+          stackTrace: stackTrace,
+          previousData: previousData as T?,
+        ),
+    };
+    updateState(next);
+  }
+
   /// Mark this entry as stale by transitioning to [Loading] with the
   /// current data as [previousData], or [Initial] if there is no current data.
   ///
