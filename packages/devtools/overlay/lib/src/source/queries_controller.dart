@@ -121,11 +121,13 @@ class QueriesController extends ChangeNotifier {
             : client.invalidate(q.key),
       );
 
-  /// Puts the selected query back in `Initial`.
+  /// Puts the selected query back in `Initial`. An observed query then
+  /// refetches, so the screen does not stay on `Initial`.
   void reset() => _act(
         (q) {
           _restorePoints.remove(q.id);
           client.debugSetQueryState(q.key, const Initial<Object?>());
+          if (client.hasActiveWatcher(q.key)) client.invalidate(q.key);
         },
         regularOnly: true,
       );
@@ -162,18 +164,25 @@ class QueriesController extends ChangeNotifier {
     if (!isJsonNative(data)) {
       return 'Only JSON data (maps, lists, primitives) can be edited.';
     }
+    final Object? next;
+    try {
+      next = replaceAt(data, path, value);
+    } on ArgumentError {
+      // A fetch or an edit changed the shape since the field was opened.
+      return 'This value no longer exists; reopen the field.';
+    } on TypeError {
+      return 'The value does not match the type of this list.';
+    }
     try {
       client.debugSetQueryState(
         q.key,
-        Success<Object?>(
-          data: replaceAt(data, path, value),
-          updatedAt: DateTime.now(),
-        ),
+        Success<Object?>(data: next, updatedAt: DateTime.now()),
       );
     } on ArgumentError {
-      return "The edited data no longer matches the query's type.";
-    } on TypeError {
-      return "The value does not match the type of this list.";
+      // Maps are rebuilt as Map<String, dynamic>, which a query typed with
+      // a narrower map (Map<String, int>) refuses.
+      return "The query's type does not accept the edited data. Typed "
+          'collections such as Map<String, int> cannot be edited.';
     }
     _restorePoints.remove(q.id);
     return null;
@@ -185,9 +194,16 @@ class QueriesController extends ChangeNotifier {
     final q = selected;
     final point = q == null ? null : _restorePoints.remove(q.id);
     if (q == null || point == null) return;
-    client.debugSetQueryState(q.key, point.saved);
+    // Rows refresh once per frame: a write may have landed since, and
+    // restoring over it would bring old data back.
+    if (_isLive(q, point.applied)) {
+      client.debugSetQueryState(q.key, point.saved);
+    }
     notifyListeners();
   }
+
+  bool _isLive(QueryView q, QoraState<Object?> applied) =>
+      identical(client.debugQuerySnapshot(q.key)?.state, applied);
 
   void _trigger(QoraState<Object?> Function(Object? data) build) => _act(
         (q) {
@@ -196,7 +212,10 @@ class QueriesController extends ChangeNotifier {
           if (live == null) return;
           // Chained triggers keep the first saved state, so Restore goes
           // back to the real one.
-          final saved = _restorePoints[q.id]?.saved ?? live;
+          final point = _restorePoints[q.id];
+          final saved = point != null && identical(live, point.applied)
+              ? point.saved
+              : live;
           client.debugSetQueryState(q.key, build(live.dataOrNull));
           final applied = client.debugQuerySnapshot(q.key)!.state;
           _restorePoints[q.id] = (saved: saved, applied: applied);

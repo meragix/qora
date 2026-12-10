@@ -127,7 +127,7 @@ void main() {
     expect(inInspector(find.byType(TextField)), findsNothing);
   });
 
-  testWidgets('an edit that breaks the query type is refused', (tester) async {
+  testWidgets('a typed collection refuses edits and says why', (tester) async {
     client.setQueryData<Map<String, int>>(['counts'], {'a': 1});
     await mount(tester);
     await openOn(tester, 'counts');
@@ -135,8 +135,34 @@ void main() {
     await editLeaf(tester, 'a: 1', '2');
     expect(client.getQueryData<Map<String, int>>(['counts']), {'a': 1});
     expect(
-      inInspector(find.textContaining('no longer matches')),
+      inInspector(find.textContaining('Typed collections')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('new data closes an open edit field', (tester) async {
+    client.setQueryData<Map<String, dynamic>>(['todo'], {'title': 'a'});
+    await mount(tester);
+    await openOn(tester, 'todo');
+    await tester
+        .tap(inInspector(find.textContaining('title', findRichText: true)));
+    await tester.pumpAndSettle();
+    expect(inInspector(find.byType(TextField)), findsOneWidget);
+
+    client.setQueryData<Map<String, dynamic>>(['todo'], {'title': 'b'});
+    await tester.pumpAndSettle();
+    expect(inInspector(find.byType(TextField)), findsNothing);
+  });
+
+  testWidgets('a NaN leaf is not editable', (tester) async {
+    client.setQueryData<Map<String, dynamic>>(['m'], {'x': double.nan});
+    await mount(tester);
+    await openOn(tester, 'm');
+
+    await tester
+        .tap(inInspector(find.textContaining('NaN', findRichText: true)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(inInspector(find.byType(TextField)), findsNothing);
   });
 }

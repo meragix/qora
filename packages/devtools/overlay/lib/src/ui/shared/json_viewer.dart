@@ -115,6 +115,10 @@ class _JsonViewerState extends State<JsonViewer> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.data, widget.data)) {
       _value = toInspectable(widget.data, toJson: widget.toJson);
+      // The open path may now point at another element (a list shrank):
+      // writing the typed text there would edit the wrong value.
+      _editing = null;
+      _editError = null;
     }
   }
 
@@ -214,7 +218,9 @@ class _JsonViewerState extends State<JsonViewer> {
         text,
         color,
         last,
-        editPath: editable ? segs : null,
+        // JSON has no NaN or Infinity, so they cannot be typed back.
+        editPath:
+            editable && !(value is double && !value.isFinite) ? segs : null,
         raw: value,
       ));
     }
