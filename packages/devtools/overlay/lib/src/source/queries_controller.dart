@@ -90,8 +90,14 @@ class QueriesController extends ChangeNotifier {
   void select(QueryId id) {
     if (_selectedId == id) return;
     _selectedId = id;
+    _actionNotice = null;
     notifyListeners();
   }
+
+  /// Why the last action on the selected query did nothing, until the next
+  /// action or selection.
+  String? get actionNotice => _actionNotice;
+  String? _actionNotice;
 
   /// Rebuilds the rows now instead of on the next frame. Used by tests.
   @visibleForTesting
@@ -192,6 +198,7 @@ class QueriesController extends ChangeNotifier {
           'collections such as Map<String, int> cannot be edited.';
     }
     _restorePoints.remove(q.id);
+    _actionNotice = null;
     return null;
   }
 
@@ -205,6 +212,9 @@ class QueriesController extends ChangeNotifier {
     // restoring over it would bring old data back.
     if (_isLive(q, point.applied)) {
       client.debugSetQueryState(q.key, point.saved);
+      _actionNotice = null;
+    } else {
+      _actionNotice = _changedSinceTrigger;
     }
     notifyListeners();
   }
@@ -234,6 +244,10 @@ class QueriesController extends ChangeNotifier {
   void _act(void Function(QueryView q) action, {bool regularOnly = false}) {
     final q = selected;
     if (q == null || (regularOnly && q.snapshot.isInfinite)) return;
+    if (_actionNotice != null) {
+      _actionNotice = null;
+      notifyListeners();
+    }
     action(q);
   }
 
@@ -277,10 +291,18 @@ class QueriesController extends ChangeNotifier {
   void _dropStaleRestorePoints(List<QueryView> rows) {
     if (_restorePoints.isEmpty) return;
     final states = {for (final q in rows) q.id: q.snapshot.state};
-    _restorePoints.removeWhere(
-      (id, point) => !identical(states[id], point.applied),
-    );
+    _restorePoints.removeWhere((id, point) {
+      final stale = !identical(states[id], point.applied);
+      // The Restore button of the selected query disappears: say why.
+      if (stale && id == _selectedId && states.containsKey(id)) {
+        _actionNotice = _changedSinceTrigger;
+      }
+      return stale;
+    });
   }
+
+  static const _changedSinceTrigger =
+      'The query changed since the trigger, so there is nothing to restore.';
 
   static bool _sameRows(List<QueryView> a, List<QueryView> b) {
     if (a.length != b.length) return false;

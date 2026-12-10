@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
 import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 
 class _Todo {
@@ -8,7 +9,31 @@ class _Todo {
 }
 
 void main() {
+  group('jsonEditLimit', () {
+    test('tells a typed model from large or deep JSON', () {
+      expect(jsonEditLimit({'a': 1}), isNull);
+      expect(jsonEditLimit(const _Todo()), JsonEditLimit.typed);
+      final large = [
+        for (var i = 0; i < 5000; i++) {'a': 1, 'b': 2, 'c': 3, 'd': 4},
+      ];
+      expect(jsonEditLimit(large), JsonEditLimit.tooLarge);
+      Object? deep = 1;
+      for (var i = 0; i < 70; i++) {
+        deep = {'k': deep};
+      }
+      expect(jsonEditLimit(deep), JsonEditLimit.tooDeep);
+    });
+  });
+
   group('isJsonNative', () {
+    test('refuses data deeper than the viewer shows', () {
+      Object? deep = 1;
+      for (var i = 0; i < 70; i++) {
+        deep = {'k': deep};
+      }
+      expect(isJsonNative(deep), isFalse);
+    });
+
     test('accepts nested JSON data', () {
       expect(
         isJsonNative({

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
+import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
-import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/status_badge.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
@@ -127,7 +128,8 @@ class _MutationInspectorState extends State<MutationInspector>
                   // VARIABLES
                   InspectorSection(
                     label: 'Variables',
-                    child: JsonViewer(
+                    child: JsonExplorer(
+                      convert: toInspectable,
                       key: ValueKey('${detail.id}_vars'),
                       data: detail.variables,
                     ),
@@ -137,7 +139,8 @@ class _MutationInspectorState extends State<MutationInspector>
                   if (detail.data != null)
                     InspectorSection(
                       label: 'Data',
-                      child: JsonViewer(
+                      child: JsonExplorer(
+                        convert: toInspectable,
                         key: ValueKey('${detail.id}_data'),
                         data: detail.data,
                       ),
@@ -147,7 +150,8 @@ class _MutationInspectorState extends State<MutationInspector>
                   if (detail.error != null)
                     InspectorSection(
                       label: 'Error',
-                      child: JsonViewer(
+                      child: JsonExplorer(
+                        convert: toInspectable,
                         key: ValueKey('${detail.id}_error'),
                         data: detail.error,
                       ),
