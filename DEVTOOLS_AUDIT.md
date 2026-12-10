@@ -527,7 +527,7 @@ A `flutter_driver` or `integration_test` profile-mode benchmark: 500 queries, 5 
 
 ### P0: make it truthful (overlay 0.4.0, `qora` 1.4.1)
 
-Decided 2026-11-17: P0 plus a read-only Queue tab; the core fix ships as `qora` 1.4.1. Status: implemented on `feat/devtools-overlay-0.4`, not released.
+Decided 2026-11-17: P0 plus a read-only Queue tab; the core fix ships as `qora` 1.4.1. Status: released in `qora` 1.4.1 and overlay 0.4.0 (2026-11-17).
 
 1. Core: report fetch failures to the tracker (`onQueryFetched(key, null, 'error')`), including a failure that keeps previous data. No public API change. Fixes P1 for the overlay and `VmTracker`. Done.
 2. Overlay: fix the `createdAtMs!` crash (P3b). Done.
@@ -540,7 +540,7 @@ Still open after 0.4.0: hydration and `initialData` create no row (no tracker ho
 
 ### P1: cache-backed model and performance (overlay 0.5.0, `qora` 1.5.0)
 
-Decided 2026-12-09: the three core additions, no refetch API (invalidating an observed query refetches it), `QoraInspector` deprecated, two PRs for one release. Status: core on `feat/core-debug-api`, overlay on `feat/devtools-overlay-0.5`, not released.
+Decided 2026-12-09: the three core additions, no refetch API (invalidating an observed query refetches it), `QoraInspector` deprecated, two PRs for one release. Status: released in `qora` 1.5.0 and overlay 0.5.0 (2026-12-10).
 
 Deviations from the plan below: `CacheSource` is `QueriesController`; there is no `MutationSource`, the Mutations tab stays on the `TimelineRecorder` ring buffer, which already holds the last 200 events without serialization. `provider` is kept.
 

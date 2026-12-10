@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-10
+
+### Changed
+
+- Requires `qora` 1.5.0, which adds the debug API.
+
 ## [1.4.1] - 2026-11-17
 
 ### Changed

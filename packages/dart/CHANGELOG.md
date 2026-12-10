@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-10
+
 ### Added
 
 - `debugCacheEvents`, `debugQuerySnapshot()` and `debugQuerySnapshots()` let debugging tools read the cache.
@@ -199,7 +201,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First release: cache, stale-while-revalidate, deduplication and retries.
 
-[unreleased]: https://github.com/meragix/qora/compare/1.4.1...HEAD
+[unreleased]: https://github.com/meragix/qora/compare/1.5.0...HEAD
+[1.5.0]: https://github.com/meragix/qora/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/meragix/qora/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/meragix/qora/compare/1.3.1...1.4.0
 [1.3.1]: https://github.com/meragix/qora/compare/1.3.0...1.3.1
