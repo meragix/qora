@@ -1,0 +1,172 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
+
+void main() {
+  group('flattenJson', () {
+    test(
+        'the root entries are the first level; closed branches are not '
+        'walked', () {
+      final asked = <String>[];
+      final rows = flattenJson(
+        {
+          'user': {'name': 'Ada'},
+          'n': 1,
+        },
+        isOpen: (id, _) {
+          asked.add(id);
+          return false;
+        },
+      );
+
+      expect(rows.map((r) => r.label), ['user', 'n']);
+      expect(rows.first.kind, JsonRowKind.map);
+      expect(rows.first.childCount, 1);
+      expect(rows.last.path, ['n']);
+      expect(asked, hasLength(1));
+    });
+
+    test('a single value or an empty root is one row without label', () {
+      expect(flattenJson(42, isOpen: (_, __) => true).single.label, isNull);
+      expect(
+        flattenJson(<String, Object?>{}, isOpen: (_, __) => true).single.kind,
+        JsonRowKind.map,
+      );
+    });
+
+    test('a large list opens in ranges of 100', () {
+      final data = [for (var i = 0; i < 250; i++) i];
+      final closed = flattenJson(data, isOpen: (_, __) => false);
+      expect(closed.map((r) => r.label),
+          ['[0 … 99]', '[100 … 199]', '[200 … 249]']);
+      expect(closed.every((r) => r.kind == JsonRowKind.chunk), isTrue);
+
+      final second = closed[1].id;
+      final open = flattenJson(data, isOpen: (id, _) => id == second);
+      final items = open.where((r) => r.kind == JsonRowKind.leaf).toList();
+      expect(items, hasLength(100));
+      expect(items.first.path, [100]);
+      expect(items.first.depth, 1);
+    });
+
+    test('a key with a slash does not share an id with a nested path', () {
+      final rows = flattenJson(
+        {
+          'a/b': 1,
+          'a': {'b': 2},
+        },
+        isOpen: (_, __) => true,
+      );
+      final ids = rows.map((r) => r.id).toList();
+      expect(ids.toSet(), hasLength(ids.length));
+    });
+  });
+
+  group('searchJson', () {
+    test('matches keys and values, case ignored, and opens their branches', () {
+      final data = {
+        'user': {'name': 'Ada', 'role': 'admin'},
+        'Admins': 2,
+      };
+      final result = searchJson(data, 'ADMIN');
+      expect(result.matches, hasLength(2));
+
+      final rows =
+          flattenJson(data, isOpen: (id, _) => result.open.contains(id));
+      expect(rows.map((r) => r.label), contains('role'));
+    });
+
+    test('opens the range holding a match in a large list', () {
+      final data = [for (var i = 0; i < 250; i++) 'item $i'];
+      final result = searchJson(data, 'item 150');
+      final rows =
+          flattenJson(data, isOpen: (id, _) => result.open.contains(id));
+      expect(rows.where((r) => r.id == result.matches.single), hasLength(1));
+    });
+  });
+
+  test('jsonValueAt follows keys and indexes', () {
+    final data = {
+      'items': [
+        {'title': 'a'},
+      ],
+    };
+    expect(jsonValueAt(data, ['items', 0, 'title']).value, 'a');
+    expect(jsonValueAt(data, ['items', 3]).found, isFalse);
+    expect(jsonValueAt(data, ['items', 'x']).found, isFalse);
+  });
+
+  test('a path pastes as Dart index expressions', () {
+    expect(formatJsonPath(['items', 2, 'title']), "['items'][2]['title']");
+    expect(formatJsonPath([r"it's $x"]), r"['it\'s \$x']");
+  });
+
+  test('copy writes a string as is and survives NaN', () {
+    expect(jsonCopyText('a "b"'), 'a "b"');
+    expect(jsonCopyText({'x': double.nan}), contains('NaN'));
+  });
+
+  group('JsonExplorerController', () {
+    test('an edit survives new data that leaves its value alone', () {
+      final c = JsonExplorerController()..attach({'a': 1, 'b': 1});
+      c.select(_leaf(c, 'a'));
+      c.startEditing('1');
+      c.draft = '5';
+
+      c.attach({'a': 1, 'b': 2});
+      expect(c.editing, isTrue);
+      expect(c.draft, '5');
+      expect(c.notice, isNull);
+    });
+
+    test('an edit closes with a notice when its value changes', () {
+      final c = JsonExplorerController()..attach({'a': 1});
+      c.select(_leaf(c, 'a'));
+      c.startEditing('1');
+
+      c.attach({'a': 2});
+      expect(c.editing, isFalse);
+      expect(c.notice, contains('changed'));
+      expect(c.selectedPath, ['a']);
+    });
+
+    test('the selection clears when its value disappears', () {
+      final c = JsonExplorerController()..attach({'a': 1});
+      c.select(_leaf(c, 'a'));
+
+      c.attach({'b': 1});
+      expect(c.selectedPath, isNull);
+    });
+
+    test('search selects the first match and wraps around', () {
+      final c = JsonExplorerController()
+        ..attach({
+          'x': {'name': 'Ada'},
+          'y': {'name': 'Bob'},
+        });
+      c.search('name');
+      expect(c.matches, hasLength(2));
+      expect(c.selectedPath, ['x', 'name']);
+
+      c.nextMatch();
+      c.nextMatch();
+      expect(c.selectedPath, ['x', 'name']);
+    });
+
+    test('collapse all closes branches open by default', () {
+      final c = JsonExplorerController(autoExpandDepth: 5)
+        ..attach({
+          'a': {
+            'b': {'c': 1},
+          },
+        });
+      expect(flattenJson(c.root, isOpen: c.isOpen), hasLength(3));
+
+      c.collapseAll();
+      expect(flattenJson(c.root, isOpen: c.isOpen), hasLength(1));
+    });
+  });
+}
+
+JsonRow _leaf(JsonExplorerController c, String label) =>
+    flattenJson(c.root, isOpen: c.isOpen).firstWhere((r) => r.label == label);

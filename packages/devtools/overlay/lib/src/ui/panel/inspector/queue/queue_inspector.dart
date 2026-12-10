@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
+import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_status_color.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
-import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 import 'package:qora_devtools_shared/qora_devtools_shared.dart';
@@ -72,7 +73,8 @@ class QueueInspector extends StatelessWidget {
         InspectorSection(
           label: 'Variables',
           showDivider: false,
-          child: JsonViewer(
+          child: JsonExplorer(
+            convert: toInspectable,
             key: ValueKey('${entry.mutationId}_vars'),
             data: _displayable(entry.variables),
           ),

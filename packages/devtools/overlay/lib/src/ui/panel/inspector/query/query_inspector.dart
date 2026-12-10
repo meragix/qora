@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora/qora.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/model/data_edit.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/secondary/timeline_tab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
-import 'package:qora_devtools_overlay/src/ui/shared/json_viewer.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
@@ -29,6 +31,11 @@ class _QueryInspectorState extends State<QueryInspector>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
+  // One explorer state per query, above the tab view that disposes the
+  // Data tab: open branches, search and drafts survive switching tabs and
+  // queries.
+  final _explorers = <QueryId, JsonExplorerController>{};
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +45,23 @@ class _QueryInspectorState extends State<QueryInspector>
   @override
   void dispose() {
     _tabController.dispose();
+    for (final explorer in _explorers.values) {
+      explorer.dispose();
+    }
     super.dispose();
+  }
+
+  JsonExplorerController _explorerFor(
+      QueriesController controller, QueryId id) {
+    if (!_explorers.containsKey(id)) {
+      final live = {for (final q in controller.queries) q.id};
+      _explorers.removeWhere((key, explorer) {
+        final gone = !live.contains(key);
+        if (gone) explorer.dispose();
+        return gone;
+      });
+    }
+    return _explorers.putIfAbsent(id, JsonExplorerController.new);
   }
 
   @override
@@ -90,7 +113,11 @@ class _QueryInspectorState extends State<QueryInspector>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _DataTab(query: query, controller: controller),
+                _DataTab(
+                  query: query,
+                  controller: controller,
+                  explorer: _explorerFor(controller, query.id),
+                ),
                 _OptionsTab(query: query, defaults: controller.client),
                 _HistoryTab(query: query),
               ],
@@ -209,10 +236,15 @@ class _Summary extends StatelessWidget {
 /// The cached data, converted only while this tab is shown. JSON data is
 /// editable in place; anything else is read only, with the reason.
 class _DataTab extends StatelessWidget {
-  const _DataTab({required this.query, required this.controller});
+  const _DataTab({
+    required this.query,
+    required this.controller,
+    required this.explorer,
+  });
 
   final QueryView query;
   final QueriesController controller;
+  final JsonExplorerController explorer;
 
   @override
   Widget build(BuildContext context) {
@@ -221,8 +253,8 @@ class _DataTab extends StatelessWidget {
     final editable =
         !query.snapshot.isInfinite && data != null && isJsonNative(data);
     final hint = editable
-        ? 'Tap a value to edit it. Edits change the cache only, not the '
-            'server.'
+        ? 'Select a value to copy or edit it. Edits change the cache only, '
+            'not the server.'
         : data == null || query.snapshot.isInfinite
             ? null
             : 'Read only: ${data.runtimeType} is not JSON data. Maps, lists '
@@ -246,12 +278,16 @@ class _DataTab extends StatelessWidget {
                 color: theme.colors.scrim,
                 borderRadius: 8.borderRadiusA,
               ),
-              child: JsonViewer(
+              child: JsonExplorer(
                 key: ValueKey(query.id),
                 data: data,
-                toJson: query.snapshot.options?.toJson,
+                convert: (data) => toInspectable(
+                  data,
+                  toJson: query.snapshot.options?.toJson,
+                ),
+                controller: explorer,
                 virtualized: true,
-                onEditLeaf: editable ? controller.editSelectedData : null,
+                onEdit: editable ? controller.editSelectedData : null,
               ),
             ),
           ),

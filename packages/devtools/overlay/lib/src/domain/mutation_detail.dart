@@ -7,7 +7,7 @@ import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 /// JSON viewer, and metadata rows.
 class MutationDetail {
   /// Runtime mutation identifier: stable across retries. Used as widget key
-  /// for [JsonViewer] instances to force a full rebuild on selection change.
+  /// for JSON explorer instances to force a full rebuild on selection change.
   final String id;
 
   /// The serialised mutation key, e.g. `["createPost"]` or `["updateUser", "42"]`.

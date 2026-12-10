@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - Settings menu: theme (system, light, dark) and hiding inactive queries.
 - Query details: summary line, then Data, Options and History tabs.
 - Edit JSON query data in place; typed models stay read only.
+- JSON explorer: search, copy value and path, ranges for large lists, keyboard.
 
 ### Changed
 

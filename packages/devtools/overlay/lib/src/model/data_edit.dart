@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 /// Whether [value] is JSON data the overlay may edit: `null`, a bool, a
 /// number, a string, or maps with string keys and lists of those, nested.
 ///
@@ -20,21 +18,6 @@ bool isJsonNative(Object? value, {int budget = 20000}) {
   }
 
   return visit(value);
-}
-
-/// Reads the text typed over the leaf [previous].
-///
-/// A string stays a string, whatever it looks like: typing `42` in a string
-/// field keeps `"42"`. Any other leaf takes a JSON literal (number, `true`,
-/// `false`, `null`, or a quoted string). Throws a [FormatException] for
-/// anything else.
-Object? parseLeaf(String text, Object? previous) {
-  if (previous is String) return text;
-  final decoded = jsonDecode(text.trim());
-  if (decoded is Map || decoded is List) {
-    throw const FormatException('Enter a single value, not a map or a list.');
-  }
-  return decoded;
 }
 
 /// A copy of [root] with the value at [path] replaced by [value].

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
+import 'package:qora_devtools_overlay/src/design/json_explorer/node_detail.dart';
 import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/inspector/query/query_inspector.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/queries_tab.dart';
@@ -29,8 +30,8 @@ void main() {
       );
 
   /// Mounts the overlay closed, so its timeline records what follows.
-  Future<void> mount(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  Future<void> mount(WidgetTester tester, {double height = 800}) async {
+    tester.view.physicalSize = Size(1200, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(QoraDevtoolsOverlay(
@@ -88,11 +89,22 @@ void main() {
     expect(find.text('This query was removed from the cache.'), findsOneWidget);
   });
 
-  Future<void> editLeaf(WidgetTester tester, String line, String text) async {
+  Finder editor() => find.descendant(
+        of: find.byType(NodeDetail),
+        matching: find.byType(TextField),
+      );
+
+  Future<void> select(WidgetTester tester, String line) async {
     await tester
         .tap(inInspector(find.textContaining(line, findRichText: true)));
     await tester.pumpAndSettle();
-    await tester.enterText(inInspector(find.byType(TextField)), text);
+  }
+
+  Future<void> editLeaf(WidgetTester tester, String line, String text) async {
+    await select(tester, line);
+    await tester.tap(find.byTooltip('Edit value'));
+    await tester.pumpAndSettle();
+    await tester.enterText(editor(), text);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
   }
@@ -108,9 +120,12 @@ void main() {
     expect(inInspector(find.textContaining('Edits change the cache only')),
         findsOneWidget);
 
-    await editLeaf(tester, 'done: false', 'true');
-    expect(client.getQueryData<Map<String, dynamic>>(['todo'])!['done'], true);
-    expect(inInspector(find.byType(TextField)), findsNothing);
+    await editLeaf(tester, 'title: ', 'Buy bread');
+    expect(
+      client.getQueryData<Map<String, dynamic>>(['todo'])!['title'],
+      'Buy bread',
+    );
+    expect(editor(), findsNothing);
   });
 
   testWidgets('a typed model is read only', (tester) async {
@@ -120,11 +135,9 @@ void main() {
 
     expect(
         inInspector(find.textContaining('Read only: _Todo')), findsOneWidget);
-    await tester.tap(
-      inInspector(find.textContaining('Buy milk', findRichText: true)),
-    );
-    await tester.pumpAndSettle();
-    expect(inInspector(find.byType(TextField)), findsNothing);
+    await select(tester, 'Buy milk');
+    expect(find.byTooltip('Copy value'), findsOneWidget);
+    expect(find.byTooltip('Edit value'), findsNothing);
   });
 
   testWidgets('a typed collection refuses edits and says why', (tester) async {
@@ -140,29 +153,39 @@ void main() {
     );
   });
 
-  testWidgets('new data closes an open edit field', (tester) async {
+  testWidgets('an edit is dropped with a notice when its value changes',
+      (tester) async {
     client.setQueryData<Map<String, dynamic>>(['todo'], {'title': 'a'});
     await mount(tester);
     await openOn(tester, 'todo');
-    await tester
-        .tap(inInspector(find.textContaining('title', findRichText: true)));
+    await select(tester, 'title: ');
+    await tester.tap(find.byTooltip('Edit value'));
     await tester.pumpAndSettle();
-    expect(inInspector(find.byType(TextField)), findsOneWidget);
+    expect(editor(), findsOneWidget);
 
     client.setQueryData<Map<String, dynamic>>(['todo'], {'title': 'b'});
     await tester.pumpAndSettle();
-    expect(inInspector(find.byType(TextField)), findsNothing);
+    expect(editor(), findsNothing);
+    expect(find.textContaining('changed while you edited'), findsOneWidget);
   });
 
-  testWidgets('a NaN leaf is not editable', (tester) async {
-    client.setQueryData<Map<String, dynamic>>(['m'], {'x': double.nan});
-    await mount(tester);
-    await openOn(tester, 'm');
+  testWidgets('open branches survive switching tabs', (tester) async {
+    client.setQueryData<Map<String, dynamic>>([
+      'profile'
+    ], {
+      'user': {'name': 'Ada'},
+    });
+    await mount(tester, height: 1200);
+    await openOn(tester, 'profile');
+    await select(tester, 'user: ');
+    expect(inInspector(find.textContaining('Ada', findRichText: true)),
+        findsWidgets);
 
-    await tester
-        .tap(inInspector(find.textContaining('NaN', findRichText: true)));
+    await tester.tap(find.text('Options'));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(inInspector(find.byType(TextField)), findsNothing);
+    await tester.tap(find.text('Data'));
+    await tester.pumpAndSettle();
+    expect(inInspector(find.textContaining('name: ', findRichText: true)),
+        findsOneWidget);
   });
 }
