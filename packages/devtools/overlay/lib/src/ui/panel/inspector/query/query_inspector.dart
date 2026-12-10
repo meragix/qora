@@ -139,23 +139,39 @@ class _Overview extends StatelessWidget {
               ),
               if (editable) ...[
                 InspectorActionButton(
+                  label: 'Reset',
+                  icon: LucideIcons.rotateCcw,
+                  accentColor: colors.surfaceStrong,
+                  onTap: controller.reset,
+                ),
+                InspectorActionButton(
                   label: 'Remove',
                   icon: LucideIcons.trash2,
                   accentColor: colors.danger,
                   onTap: controller.remove,
                 ),
-                InspectorActionButton(
-                  label: 'Mark stale',
-                  icon: LucideIcons.clockArrowDown,
-                  accentColor: colors.statusStale,
-                  onTap: controller.markStale,
-                ),
-                InspectorActionButton(
-                  label: 'Simulate error',
-                  icon: LucideIcons.circleX,
-                  accentColor: colors.warning,
-                  onTap: controller.simulateError,
-                ),
+                // Debug triggers: one way in, one way out.
+                if (controller.canRestoreSelected)
+                  InspectorActionButton(
+                    label: 'Restore',
+                    icon: LucideIcons.undo2,
+                    accentColor: colors.accent,
+                    onTap: controller.restore,
+                  )
+                else ...[
+                  InspectorActionButton(
+                    label: 'Trigger loading',
+                    icon: LucideIcons.loader,
+                    accentColor: colors.surfaceRaised,
+                    onTap: controller.triggerLoading,
+                  ),
+                  InspectorActionButton(
+                    label: 'Trigger error',
+                    icon: LucideIcons.circleX,
+                    accentColor: colors.surfaceRaised,
+                    onTap: controller.triggerError,
+                  ),
+                ],
               ],
             ],
           ),

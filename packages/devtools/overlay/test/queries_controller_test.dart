@@ -216,16 +216,63 @@ void main() {
     expect(controller.selected, isNull);
   });
 
-  test('actions run on the selected query', () async {
+  Future<void> selectA() async {
     client.setQueryData<int>(['a'], 1);
     await pumpEventQueue();
     controller.select(row(['a']).id);
+  }
 
-    controller.simulateError();
-    expect(client.getQueryState<int>(['a']), isA<Failure<int>>());
+  test('trigger loading, then restore, puts the query back exactly', () async {
+    await selectA();
+    final before = client.debugQuerySnapshot(['a'])!.state;
 
-    controller.markStale();
-    expect(client.debugQuerySnapshot(['a'])!.isStale, isTrue);
+    controller.triggerLoading();
+    await pumpEventQueue();
+    expect(client.getQueryState<int>(['a']), isA<Loading<int>>());
+    expect(controller.canRestoreSelected, isTrue);
+
+    controller.restore();
+    await pumpEventQueue();
+    expect(client.debugQuerySnapshot(['a'])!.state, before);
+    expect(controller.canRestoreSelected, isFalse);
+  });
+
+  test('trigger error keeps the data; restore skips chained triggers',
+      () async {
+    await selectA();
+    final before = client.debugQuerySnapshot(['a'])!.state;
+
+    controller.triggerError();
+    await pumpEventQueue();
+    final failure = client.getQueryState<int>(['a']);
+    expect(failure, isA<Failure<int>>());
+    expect((failure as Failure<int>).previousData, 1);
+
+    controller.triggerLoading();
+    await pumpEventQueue();
+    controller.restore();
+    await pumpEventQueue();
+    expect(client.debugQuerySnapshot(['a'])!.state, before);
+  });
+
+  test('a real change drops the restore point', () async {
+    await selectA();
+    controller.triggerError();
+    await pumpEventQueue();
+
+    client.setQueryData<int>(['a'], 2);
+    await pumpEventQueue();
+    expect(controller.canRestoreSelected, isFalse);
+
+    controller.restore();
+    expect(client.getQueryData<int>(['a']), 2);
+  });
+
+  test('reset and remove act on the selected query', () async {
+    await selectA();
+
+    controller.reset();
+    expect(client.getQueryState<int>(['a']), isA<Initial<int>>());
 
     controller.remove();
     expect(client.debugQuerySnapshot(['a']), isNull);

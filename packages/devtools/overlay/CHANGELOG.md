@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Labels in sentence case; tabs show their row count.
+- Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
 
 ### Removed
 

@@ -98,9 +98,19 @@ class QueriesController extends ChangeNotifier {
 
   // ── Actions on the selected query ──────────────────────────────────────────
 
-  /// Whether the selected query supports [remove], [markStale] and
-  /// [simulateError]: the core offers them for regular queries only.
+  /// Whether the selected query supports [reset], [remove] and the
+  /// triggers: the core offers them for regular queries only.
   bool get canEditSelected => !(selected?.snapshot.isInfinite ?? true);
+
+  /// Whether the selected query is in a triggered state that [restore] can
+  /// undo.
+  bool get canRestoreSelected => _restorePoints.containsKey(_selectedId);
+
+  // State to restore per query, and the state the trigger applied: when the
+  // query moves on from the applied state (a fetch, setQueryData), the
+  // restore point is stale and is dropped.
+  final _restorePoints =
+      <QueryId, ({QoraState<Object?> saved, QoraState<Object?> applied})>{};
 
   /// Invalidates the selected query: observed, it refetches; unobserved, it
   /// is only marked stale.
@@ -110,18 +120,55 @@ class QueriesController extends ChangeNotifier {
             : client.invalidate(q.key),
       );
 
+  /// Puts the selected query back in `Initial`.
+  void reset() => _act(
+        (q) {
+          _restorePoints.remove(q.id);
+          client.debugSetQueryState(q.key, const Initial<Object?>());
+        },
+        regularOnly: true,
+      );
+
   /// Removes the selected query from the cache.
   void remove() => _act((q) => client.removeQuery(q.key), regularOnly: true);
 
-  /// Marks the selected query stale without refetching.
-  void markStale() => _act((q) => client.markStale(q.key), regularOnly: true);
+  /// Shows the selected query as loading, keeping its data, until
+  /// [restore].
+  void triggerLoading() =>
+      _trigger((data) => Loading<Object?>(previousData: data));
 
-  /// Puts the selected query in `Failure`, keeping its data.
-  void simulateError() => _act(
-        (q) => client.debugSetQueryError(
-          q.key,
-          Exception('Simulated error from DevTools'),
+  /// Puts the selected query in `Failure`, keeping its data, until
+  /// [restore].
+  void triggerError() => _trigger(
+        (data) => Failure<Object?>(
+          error: Exception('Triggered from Qora DevTools'),
+          previousData: data,
         ),
+      );
+
+  /// Puts the selected query back in the state it had before the first
+  /// trigger.
+  void restore() {
+    final q = selected;
+    final point = q == null ? null : _restorePoints.remove(q.id);
+    if (q == null || point == null) return;
+    client.debugSetQueryState(q.key, point.saved);
+    notifyListeners();
+  }
+
+  void _trigger(QoraState<Object?> Function(Object? data) build) => _act(
+        (q) {
+          // The row may be a frame old; act on the live state.
+          final live = client.debugQuerySnapshot(q.key)?.state;
+          if (live == null) return;
+          // Chained triggers keep the first saved state, so Restore goes
+          // back to the real one.
+          final saved = _restorePoints[q.id]?.saved ?? live;
+          client.debugSetQueryState(q.key, build(live.dataOrNull));
+          final applied = client.debugQuerySnapshot(q.key)!.state;
+          _restorePoints[q.id] = (saved: saved, applied: applied);
+          notifyListeners();
+        },
         regularOnly: true,
       );
 
@@ -143,6 +190,7 @@ class QueriesController extends ChangeNotifier {
     _dirty = false;
     if (_disposed) return;
     final next = _read();
+    _dropStaleRestorePoints(next);
     if (_sameRows(_queries, next)) return;
     _queries = next;
     _counts = null;
@@ -165,6 +213,14 @@ class QueriesController extends ChangeNotifier {
       return byAge != 0 ? byAge : a.id.toString().compareTo(b.id.toString());
     });
     return List.unmodifiable(views);
+  }
+
+  void _dropStaleRestorePoints(List<QueryView> rows) {
+    if (_restorePoints.isEmpty) return;
+    final states = {for (final q in rows) q.id: q.snapshot.state};
+    _restorePoints.removeWhere(
+      (id, point) => !identical(states[id], point.applied),
+    );
   }
 
   static bool _sameRows(List<QueryView> a, List<QueryView> b) {
