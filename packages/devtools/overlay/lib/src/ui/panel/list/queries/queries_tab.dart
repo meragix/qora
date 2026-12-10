@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
+import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/ui/panel/list/queries/query_search_bar.dart';
 import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/empty_state.dart';
 import 'package:qora_devtools_overlay/src/ui/shared/num_ext.dart';
-import 'package:qora_devtools_overlay/src/ui/shared/panel_section.dart';
 import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
+import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
 
 /// The list of cached queries, read from [QueriesController].
 class QueriesTab extends StatefulWidget {
@@ -42,24 +44,37 @@ class _QueriesTabState extends State<QueriesTab> {
       );
     }
 
-    final filtered = _search.isEmpty
-        ? queries
-        : [
-            for (final q in queries)
-              if (q.label.toLowerCase().contains(_search)) q,
-          ];
+    final settings = context.watchPanel<DevtoolsSettings>();
+    final filtered = arrangeQueries(
+      queries,
+      search: _search,
+      statuses: settings.statuses,
+      hideInactive: settings.hideInactive,
+      sort: settings.sort,
+      descending: settings.descending,
+    );
 
     return Column(
       children: [
-        PanelSection(label: 'QUERIES (${filtered.length})'),
-        QuerySearchBar(
-          controller: _controller,
-          onChanged: (s) => setState(() => _search = s.toLowerCase()),
+        Row(
+          children: [
+            Expanded(
+              child: QuerySearchBar(
+                controller: _controller,
+                onChanged: (s) => setState(() => _search = s),
+              ),
+            ),
+            const _SortMenu(),
+          ],
         ),
         if (filtered.isEmpty)
           Padding(
             padding: 32.edgeInsetsA,
-            child: EmptyState(message: 'No queries match "$_search".'),
+            child: EmptyState(
+              message: _search.isEmpty
+                  ? 'No queries match the filters.'
+                  : 'No queries match "$_search".',
+            ),
           ),
         Expanded(
           child: ListView.separated(
@@ -78,6 +93,55 @@ class _QueriesTabState extends State<QueriesTab> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Picks the order of the list.
+class _SortMenu extends StatelessWidget {
+  const _SortMenu();
+
+  static const _labels = {
+    QuerySort.status: 'Status',
+    QuerySort.updated: 'Last updated',
+    QuerySort.key: 'Key',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watchPanel<DevtoolsSettings>();
+    final theme = DevtoolsTheme.of(context);
+    Widget check(bool on) => Icon(
+          on ? LucideIcons.check : null,
+          size: 14,
+          color: theme.colors.accent,
+        );
+    return MenuAnchor(
+      menuChildren: [
+        for (final sort in QuerySort.values)
+          MenuItemButton(
+            leadingIcon: check(settings.sort == sort),
+            onPressed: () => settings.sort = sort,
+            child: Text(_labels[sort]!, style: theme.text.body),
+          ),
+        const Divider(height: 1),
+        MenuItemButton(
+          leadingIcon: check(settings.descending),
+          onPressed: () => settings.descending = !settings.descending,
+          child: Text('Reverse order', style: theme.text.body),
+        ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: 'Sort: ${_labels[settings.sort]}',
+        icon: Icon(
+          settings.descending
+              ? LucideIcons.arrowUpWideNarrow
+              : LucideIcons.arrowDownWideNarrow,
+          size: 16,
+        ),
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
     );
   }
 }

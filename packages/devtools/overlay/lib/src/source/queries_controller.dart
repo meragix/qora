@@ -56,8 +56,19 @@ class QueriesController extends ChangeNotifier {
   List<QueryView> get queries => _queries;
 
   /// Number of queries with a fetch running.
-  int get fetchingCount =>
-      _queries.where((q) => q.status == QueryStatus.fetching).length;
+  int get fetchingCount => statusCounts[QueryStatus.fetching] ?? 0;
+
+  /// Number of rows in each status, every status present, zero included.
+  Map<QueryStatus, int> get statusCounts => _counts ??= _countStatuses();
+  Map<QueryStatus, int>? _counts;
+
+  Map<QueryStatus, int> _countStatuses() {
+    final counts = {for (final s in QueryStatus.values) s: 0};
+    for (final q in _queries) {
+      counts[q.status] = counts[q.status]! + 1;
+    }
+    return Map.unmodifiable(counts);
+  }
 
   /// The id of the selected row. Kept when the query leaves the cache, so
   /// the row is selected again if the key comes back.
@@ -134,6 +145,7 @@ class QueriesController extends ChangeNotifier {
     final next = _read();
     if (_sameRows(_queries, next)) return;
     _queries = next;
+    _counts = null;
     notifyListeners();
   }
 
