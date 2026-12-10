@@ -149,16 +149,31 @@ class QueryView {
   /// The JSON encoding used as row identity. Key parts are encoded like the
   /// core encodes them, with their `toJson()`, so distinct keys never share a
   /// row; a part without one falls back to `toString()`.
-  static String encodeKey(List<dynamic> key) =>
-      jsonEncode(key, toEncodable: _encodable);
+  static String encodeKey(List<dynamic> key) => _encode(key);
 
   /// `['users', 42, {'page': 1}]` becomes `users  ›  42  ›  {"page":1}`.
   static String formatKey(List<dynamic> key) => key.map((part) {
-        if (part == null || part is String || part is num || part is bool) {
+        if (part == null ||
+            part is String ||
+            part is num ||
+            part is bool ||
+            part is Enum ||
+            part is DateTime) {
           return '$part';
         }
-        return jsonEncode(part, toEncodable: _encodable);
+        return _encode(part);
       }).join('  ›  ');
+
+  /// Never throws: infinite query keys reach the cache without being
+  /// encoded, so a part whose toJson() is not encodable must still get a
+  /// row. The fallback encodes every non-JSON part with toString().
+  static String _encode(Object? value) {
+    try {
+      return jsonEncode(value, toEncodable: _encodable);
+    } catch (_) {
+      return jsonEncode(value, toEncodable: (part) => part.toString());
+    }
+  }
 
   static Object? _encodable(Object? part) {
     try {

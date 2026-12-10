@@ -107,4 +107,11 @@ void main() {
 
     expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
   });
+
+  test('a wide value is cut to the node budget', () {
+    final out = toInspectable(List<int>.filled(30000, 1))! as List<Object?>;
+
+    expect(out.length, lessThan(25000));
+    expect(out.last, '…');
+  });
 }

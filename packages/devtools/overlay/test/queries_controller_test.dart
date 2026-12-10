@@ -33,6 +33,15 @@ class _UserId {
   Map<String, Object?> toJson() => {'id': value};
 }
 
+class _When {
+  const _When(this.at);
+  final DateTime at;
+  // Not encodable: jsonEncode throws on the DateTime.
+  Object toJson() => at;
+}
+
+enum _Kind { a }
+
 QueryDebugSnapshot _snap({required bool isStale}) => QueryDebugSnapshot(
       key: const ['a'],
       state: const Initial<Object?>(),
@@ -256,5 +265,21 @@ void main() {
 
     expect(fresh.status, stale.status);
     expect(fresh.sameAs(stale), isFalse);
+  });
+
+  test('a key part jsonEncode rejects still gets a row', () async {
+    final sub = client.watchInfiniteState<int, int>(
+        ['x', _When(DateTime(2026))]).listen((_) {});
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+
+    expect(controller.queries, hasLength(1));
+  });
+
+  test('labels show enums and dates without quotes', () {
+    expect(
+      QueryView.formatKey(['a', _Kind.a, DateTime(2026)]),
+      'a  ›  _Kind.a  ›  2026-01-01 00:00:00.000',
+    );
   });
 }

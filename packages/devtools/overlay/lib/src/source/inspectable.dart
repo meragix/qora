@@ -9,9 +9,9 @@ import 'package:qora/qora.dart';
 /// throwing conversion falls back to the next one, so a broken model never
 /// breaks the panel. An [InfiniteData] shows its pages and page params.
 ///
-/// A value that contains itself shows `<cycle>` where it repeats, and the
-/// tree stops growing after a fixed number of nodes, so shared references
-/// cannot make the conversion explode.
+/// A value that contains itself shows `<cycle>` where it repeats. After a
+/// fixed number of nodes, a list or map ends with a single `…`, so wide
+/// data and shared references cannot make the conversion explode.
 Object? toInspectable(Object? value, {Object? Function(Object?)? toJson}) =>
     _Converter(toJson).convert(value, 0);
 
@@ -25,8 +25,11 @@ class _Converter {
   final Set<Object> _visiting = Set.identity();
   int _nodes = 0;
 
+  bool get _exhausted => _nodes >= _maxNodes;
+
   Object? convert(Object? value, int depth) {
-    if (depth > _maxDepth || ++_nodes > _maxNodes) return '…';
+    _nodes++;
+    if (depth > _maxDepth || _nodes > _maxNodes) return '…';
     if (value == null || value is bool || value is num || value is String) {
       return value;
     }
@@ -51,13 +54,26 @@ class _Converter {
       }
     }
     if (value is Map) {
-      return {
-        for (final e in value.entries)
-          e.key.toString(): convert(e.value, depth + 1),
-      };
+      final out = <String, Object?>{};
+      for (final e in value.entries) {
+        if (_exhausted) {
+          out['…'] = '…';
+          break;
+        }
+        out[e.key.toString()] = convert(e.value, depth + 1);
+      }
+      return out;
     }
     if (value is Iterable) {
-      return [for (final item in value) convert(item, depth + 1)];
+      final out = <Object?>[];
+      for (final item in value) {
+        if (_exhausted) {
+          out.add('…');
+          break;
+        }
+        out.add(convert(item, depth + 1));
+      }
+      return out;
     }
     if (value is InfiniteData) {
       return {
