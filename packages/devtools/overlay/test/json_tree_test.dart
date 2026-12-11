@@ -299,6 +299,25 @@ void main() {
       expect(flattenJson(c.root, isOpen: c.isOpen), hasLength(1));
     });
   });
+
+  group('jsonPreviewText', () {
+    test('matches the copied text when short', () {
+      const value = {
+        'id': '1',
+        'tags': [1, 2],
+      };
+      expect(jsonPreviewText(value), jsonCopyText(value));
+    });
+
+    test('stops at the limit and ends with an ellipsis', () {
+      final value = [for (var i = 0; i < 100000; i++) 'item $i'];
+      final preview = jsonPreviewText(value, maxChars: 50);
+
+      expect(preview, hasLength(51));
+      expect(preview, endsWith('…'));
+      expect(jsonCopyText(value), startsWith(preview.substring(0, 50)));
+    });
+  });
 }
 
 JsonRow _leaf(JsonExplorerController c, String label) =>
