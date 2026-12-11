@@ -81,6 +81,33 @@ void main() {
     expect(find.text('Queue (1)'), findsOneWidget);
   });
 
+  testWidgets('a header menu closes on a tap outside it', (tester) async {
+    // The overlay usually wraps MaterialApp, so nothing above the panel
+    // reports taps outside a menu: the panel has to provide that itself.
+    largeScreen(tester);
+    await tester.pumpWidget(QoraDevtoolsOverlay(
+      client: client,
+      // Hit testable, like a real app, so a tap on it reaches the host.
+      child: const ColoredBox(color: Colors.white, child: SizedBox.expand()),
+    ));
+    await tester.tap(find.text('Q'));
+    await tester.pumpAndSettle();
+
+    for (final (name, outside) in [
+      ('panel title', () => tester.tap(find.text('Qora'))),
+      ('app', () => tester.tapAt(const Offset(20, 20))),
+    ]) {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hide inactive queries'), findsOneWidget);
+
+      await outside();
+      await tester.pumpAndSettle();
+      expect(find.text('Hide inactive queries'), findsNothing,
+          reason: 'tap on the $name');
+    }
+  });
+
   testWidgets('the Queue tab lists a failed call with its error',
       (tester) async {
     await openPanel(tester);

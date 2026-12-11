@@ -133,34 +133,40 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Stack(
-        children: [
-          widget.child,
-          if (_panelOpen)
-            _Themed(
-              settings: _settings,
-              child: _PanelScope(
-                // A new client rebuilds the panel state on it.
-                key: ValueKey((widget.client, _recorder)),
-                client: widget.client,
-                recorder: _recorder,
-                child: QoraPanel(
+      // The host usually sits above MaterialApp, so no TapRegionSurface is
+      // above the panel: without this one, a menu never hears a tap outside
+      // it and only closes from its own button. It spans the app too, so a
+      // tap on the app behind the panel closes the menu as well.
+      child: TapRegionSurface(
+        child: Stack(
+          children: [
+            widget.child,
+            if (_panelOpen)
+              _Themed(
+                settings: _settings,
+                child: _PanelScope(
+                  // A new client rebuilds the panel state on it.
+                  key: ValueKey((widget.client, _recorder)),
+                  client: widget.client,
+                  recorder: _recorder,
+                  child: QoraPanel(
+                    settings: _shell,
+                    onClose: () => setState(() => _panelOpen = false),
+                  ),
+                ),
+              )
+            else
+              _Themed(
+                settings: _settings,
+                child: QoraFab(
+                  fetchingCount: widget.client.isFetchingCount,
+                  fetchingCounts: widget.client.fetchingCountStream,
                   settings: _shell,
-                  onClose: () => setState(() => _panelOpen = false),
+                  onTap: () => setState(() => _panelOpen = true),
                 ),
               ),
-            )
-          else
-            _Themed(
-              settings: _settings,
-              child: QoraFab(
-                fetchingCount: widget.client.isFetchingCount,
-                fetchingCounts: widget.client.fetchingCountStream,
-                settings: _shell,
-                onTap: () => setState(() => _panelOpen = true),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
