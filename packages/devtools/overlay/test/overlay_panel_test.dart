@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/inspector/queue/queue_inspector.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_inspector.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 class _Todo {
   const _Todo(this.title);
@@ -79,6 +79,33 @@ void main() {
 
     await queueRefusedTodo(tester);
     expect(find.text('Queue (1)'), findsOneWidget);
+  });
+
+  testWidgets('a header menu closes on a tap outside it', (tester) async {
+    // The overlay usually wraps MaterialApp, so nothing above the panel
+    // reports taps outside a menu: the panel has to provide that itself.
+    largeScreen(tester);
+    await tester.pumpWidget(QoraDevtoolsOverlay(
+      client: client,
+      // Hit testable, like a real app, so a tap on it reaches the host.
+      child: const ColoredBox(color: Colors.white, child: SizedBox.expand()),
+    ));
+    await tester.tap(find.text('Q'));
+    await tester.pumpAndSettle();
+
+    for (final (name, outside) in [
+      ('panel title', () => tester.tap(find.text('Qora'))),
+      ('app', () => tester.tapAt(const Offset(20, 20))),
+    ]) {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hide inactive queries'), findsOneWidget);
+
+      await outside();
+      await tester.pumpAndSettle();
+      expect(find.text('Hide inactive queries'), findsNothing,
+          reason: 'tap on the $name');
+    }
   });
 
   testWidgets('the Queue tab lists a failed call with its error',
@@ -228,6 +255,65 @@ void main() {
       panels.map((m) => m.color),
       contains(DevtoolsColorTokens.light.panel),
     );
+  });
+
+  testWidgets('switching between docked and phone layouts keeps the panel',
+      (tester) async {
+    await openPanel(tester);
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+
+    // A browser window resized across the breakpoint rebuilds the panel
+    // under another parent; its Overlay must not be left holding the
+    // content entry.
+    for (final width in [390.0, 1200.0, 390.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'at width $width');
+      expect(find.text('Qora'), findsOneWidget);
+    }
+  });
+
+  testWidgets('empty lists show a centred message clear of the edges',
+      (tester) async {
+    await openPanel(tester);
+
+    void expectCentred(Finder message) {
+      expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+      expect(tester.getRect(message).left, greaterThanOrEqualTo(24));
+    }
+
+    expectCentred(find.textContaining('No queries in the cache'));
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+    expectCentred(find.textContaining('No mutations yet'));
+  });
+
+  testWidgets('a settled mutation keeps its variables; a plain key shows',
+      (tester) async {
+    await openPanel(tester);
+    final save = MutationController<String, Map<String, Object?>, void>(
+      mutator: (_) async => 'saved',
+      tracker: client,
+      // A String queryKey reaches trackers as is, not JSON-encoded.
+      metadata: const {'queryKey': 'createPost'},
+    );
+    addTearDown(save.dispose);
+    await tester.runAsync(() => save.mutate({'title': 'Hello'}));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('createPost').first);
+    await tester.pumpAndSettle();
+    expect(find.text('success'), findsOneWidget);
+
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('title'), findsWidgets);
+    expect(find.textContaining('Hello'), findsWidgets);
+    expect(find.textContaining('saved'), findsWidgets);
   });
 
   testWidgets('no action or tab that does nothing is shown', (tester) async {

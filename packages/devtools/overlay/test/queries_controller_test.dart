@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
-import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
 
 class _FakeConnectivity implements ConnectivityManager {
   final _controller = StreamController<NetworkStatus>.broadcast();
@@ -64,8 +65,9 @@ void main() {
         defaultOptions: QoraOptions(retryCount: 0),
       ),
     );
-    controller = QueriesController(client, schedule: scheduleMicrotask)
-      ..addListener(() => notifications++);
+    controller =
+        QueriesController(QuerySource(client), schedule: scheduleMicrotask)
+          ..addListener(() => notifications++);
     notifications = 0;
   });
 
@@ -105,7 +107,7 @@ void main() {
     await future;
     await pumpEventQueue();
 
-    expect(row(['n']).snapshot.state.dataOrNull, 1);
+    expect(row(['n']).data, 1);
     expect(controller.fetchingCount, 0);
   });
 
@@ -137,9 +139,9 @@ void main() {
     );
     await pumpEventQueue();
 
-    expect(row(['set']).snapshot.state.dataOrNull, 'a');
-    expect(row(['hydrated']).snapshot.state.dataOrNull, 'b');
-    expect(row(['seeded']).snapshot.state.dataOrNull, 'c');
+    expect(row(['set']).data, 'a');
+    expect(row(['hydrated']).data, 'b');
+    expect(row(['seeded']).data, 'c');
   });
 
   test('a query waiting for the network shows paused', () async {
@@ -160,7 +162,7 @@ void main() {
         .watchQuery<int>(key: ['w'], fetcher: () async => 1).listen((_) {});
     await pumpEventQueue();
     expect(row(['w']).status, QueryStatus.stale);
-    expect(row(['w']).snapshot.observerCount, 1);
+    expect(row(['w']).observerCount, 1);
 
     await watch.cancel();
     await pumpEventQueue();
@@ -209,7 +211,7 @@ void main() {
 
     client.setQueryData<int>(['a'], 2);
     await pumpEventQueue();
-    expect(controller.selected?.snapshot.state.dataOrNull, 2);
+    expect(controller.selected?.data, 2);
 
     client.removeQuery(['a']);
     await pumpEventQueue();
@@ -399,8 +401,8 @@ void main() {
   });
 
   test('an inactive query going stale counts as a change', () {
-    final fresh = QueryView.from(_snap(isStale: false));
-    final stale = QueryView.from(_snap(isStale: true));
+    final fresh = queryViewOf(_snap(isStale: false));
+    final stale = queryViewOf(_snap(isStale: true));
 
     expect(fresh.status, stale.status);
     expect(fresh.sameAs(stale), isFalse);

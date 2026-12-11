@@ -6,8 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/node_detail.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_spacing.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 /// Signature of a leaf edit: the leaf's path (map keys and list indexes)
 /// and the parsed value. Returns why the edit was refused, or `null` once

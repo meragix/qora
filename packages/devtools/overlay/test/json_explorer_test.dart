@@ -52,9 +52,11 @@ void main() {
     await tester.tap(row('user'));
     await tester.pump();
 
-    expect(row('Ada'), findsOneWidget);
+    expect(row('name: "Ada"'), findsOneWidget);
     expect(row("['user']"), findsOneWidget);
     expect(row('Map, 1 keys'), findsOneWidget);
+    // The bar shows the branch as JSON too, not only its size.
+    expect(row('"name": "Ada"'), findsOneWidget);
   });
 
   testWidgets('copy value and copy path from the detail bar', (tester) async {

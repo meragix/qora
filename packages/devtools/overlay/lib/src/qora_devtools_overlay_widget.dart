@@ -1,19 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora/qora.dart';
-import 'package:qora_devtools_overlay/src/domain/mutation_inspector_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/mutation_queue_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/mutations_notifier.dart';
-import 'package:qora_devtools_overlay/src/domain/timeline_notifier.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
+import 'package:qora_devtools_overlay/src/features/timeline/timeline_notifier.dart';
 import 'package:qora_devtools_overlay/src/source/panel_clock.dart';
-import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
-import 'package:qora_devtools_overlay/src/settings/devtools_settings.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
+import 'package:qora_devtools_overlay/src/source/queue_source.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/features/settings/devtools_settings.dart';
 import 'package:qora_devtools_overlay/src/source/timeline_recorder.dart';
-import 'package:qora_devtools_overlay/src/ui/fab/qora_fab.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/layout/qora_panel.dart';
-import 'package:qora_devtools_overlay/src/ui/panel_scope.dart';
-import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/shell/launcher/qora_fab.dart';
+import 'package:qora_devtools_overlay/src/shell/qora_panel.dart';
+import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
+import 'package:qora_devtools_overlay/src/shell/shell_geometry.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 /// The Qora DevTools overlay: a floating button over [child] that opens a
 /// panel with the queries, mutations, queue and timeline of [client].
@@ -92,6 +94,11 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   @override
   void initState() {
     super.initState();
+    // Web debug builds (DDC) link a library on its first use, on the
+    // current stack. The Lucide icon library is huge: first used deep in
+    // the panel's first build, linking it overflowed the JS stack. Touch
+    // it here, near the root. Debug only, like the overlay itself.
+    assert(LucideIcons.x.codePoint > 0);
     _attach();
   }
 
@@ -126,33 +133,40 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Stack(
-        children: [
-          widget.child,
-          if (_panelOpen)
-            _Themed(
-              settings: _settings,
-              child: _PanelScope(
-                // A new client rebuilds the panel state on it.
-                key: ValueKey((widget.client, _recorder)),
-                client: widget.client,
-                recorder: _recorder,
-                child: QoraPanel(
+      // The host usually sits above MaterialApp, so no TapRegionSurface is
+      // above the panel: without this one, a menu never hears a tap outside
+      // it and only closes from its own button. It spans the app too, so a
+      // tap on the app behind the panel closes the menu as well.
+      child: TapRegionSurface(
+        child: Stack(
+          children: [
+            widget.child,
+            if (_panelOpen)
+              _Themed(
+                settings: _settings,
+                child: _PanelScope(
+                  // A new client rebuilds the panel state on it.
+                  key: ValueKey((widget.client, _recorder)),
+                  client: widget.client,
+                  recorder: _recorder,
+                  child: QoraPanel(
+                    settings: _shell,
+                    onClose: () => setState(() => _panelOpen = false),
+                  ),
+                ),
+              )
+            else
+              _Themed(
+                settings: _settings,
+                child: QoraFab(
+                  fetchingCount: widget.client.isFetchingCount,
+                  fetchingCounts: widget.client.fetchingCountStream,
                   settings: _shell,
-                  onClose: () => setState(() => _panelOpen = false),
+                  onTap: () => setState(() => _panelOpen = true),
                 ),
               ),
-            )
-          else
-            _Themed(
-              settings: _settings,
-              child: QoraFab(
-                client: widget.client,
-                settings: _shell,
-                onTap: () => setState(() => _panelOpen = true),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -197,21 +211,19 @@ class _PanelScope extends StatefulWidget {
 
 class _PanelScopeState extends State<_PanelScope> {
   late final QueriesController _queries;
-  late final MutationsNotifier _mutations;
-  late final MutationInspectorNotifier _mutationInspector;
+  late final MutationsController _mutations;
   late final TimelineNotifier _timeline;
-  late final MutationQueueNotifier _queue;
+  late final QueueController _queue;
   late final PanelClock _clock;
 
   @override
   void initState() {
     super.initState();
     final client = widget.client;
-    _queries = QueriesController(client);
-    _mutations = MutationsNotifier(widget.recorder);
-    _mutationInspector = MutationInspectorNotifier(widget.recorder);
+    _queries = QueriesController(QuerySource(client));
+    _mutations = MutationsController(widget.recorder);
     _timeline = TimelineNotifier(widget.recorder);
-    _queue = MutationQueueNotifier(client.mutationQueue);
+    _queue = QueueController(QueueSource(client.mutationQueue));
     _clock = PanelClock();
   }
 
@@ -219,7 +231,6 @@ class _PanelScopeState extends State<_PanelScope> {
   void dispose() {
     _queries.dispose();
     _mutations.dispose();
-    _mutationInspector.dispose();
     _timeline.dispose();
     _queue.dispose();
     _clock.dispose();
@@ -230,18 +241,15 @@ class _PanelScopeState extends State<_PanelScope> {
   Widget build(BuildContext context) {
     return PanelScope<QueriesController>(
       notifier: _queries,
-      child: PanelScope<MutationsNotifier>(
+      child: PanelScope<MutationsController>(
         notifier: _mutations,
-        child: PanelScope<MutationInspectorNotifier>(
-          notifier: _mutationInspector,
-          child: PanelScope<TimelineNotifier>(
-            notifier: _timeline,
-            child: PanelScope<MutationQueueNotifier>(
-              notifier: _queue,
-              child: PanelScope<PanelClock>(
-                notifier: _clock,
-                child: widget.child,
-              ),
+        child: PanelScope<TimelineNotifier>(
+          notifier: _timeline,
+          child: PanelScope<QueueController>(
+            notifier: _queue,
+            child: PanelScope<PanelClock>(
+              notifier: _clock,
+              child: widget.child,
             ),
           ),
         ),

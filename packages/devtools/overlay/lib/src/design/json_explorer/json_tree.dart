@@ -258,6 +258,69 @@ String jsonCopyText(Object? value) => value is String
     ? value
     : JsonEncoder.withIndent('  ', (v) => v.toString()).convert(value);
 
+/// [jsonCopyText] cut after [maxChars] and ended with `…`.
+///
+/// Encoding stops at the limit, so previewing a large branch costs about
+/// [maxChars] of work, not the size of the branch: the bar rebuilds on every
+/// selection and data change.
+String jsonPreviewText(Object? value, {int maxChars = 2000}) {
+  if (value is String) return value;
+  final sink = _CappedSink(maxChars);
+  try {
+    JsonEncoder.withIndent('  ', (v) => v.toString())
+        .startChunkedConversion(StringConversionSink.fromStringSink(sink))
+      ..add(value)
+      ..close();
+  } on _CapReached {
+    return '${sink.text}…';
+  }
+  return sink.text;
+}
+
+class _CapReached implements Exception {}
+
+/// A string sink that throws once it holds more than [max] characters, which
+/// aborts the encoder mid-way.
+class _CappedSink implements StringSink {
+  _CappedSink(this.max);
+
+  final int max;
+  final _buffer = StringBuffer();
+
+  String get text {
+    final s = _buffer.toString();
+    return s.length > max ? s.substring(0, max) : s;
+  }
+
+  void _check() {
+    if (_buffer.length > max) throw _CapReached();
+  }
+
+  @override
+  void write(Object? object) {
+    _buffer.write(object);
+    _check();
+  }
+
+  @override
+  void writeAll(Iterable<dynamic> objects, [String separator = '']) {
+    _buffer.writeAll(objects, separator);
+    _check();
+  }
+
+  @override
+  void writeCharCode(int charCode) {
+    _buffer.writeCharCode(charCode);
+    _check();
+  }
+
+  @override
+  void writeln([Object? object = '']) {
+    _buffer.writeln(object);
+    _check();
+  }
+}
+
 /// Id of the child [key] of the node [id]. Keys are length-prefixed, so a
 /// key containing the separator cannot collide with a nested path.
 String jsonChildId(String id, Object key) => '$id/${'$key'.length}:$key';

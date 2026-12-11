@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/list/mutations/mutation_row.dart';
-import 'package:qora_devtools_overlay/src/ui/panel/list/queue/queue_row.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutation_row.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_row.dart';
 
 /// Tappable semantics nodes smaller than [min] on either side.
 ///

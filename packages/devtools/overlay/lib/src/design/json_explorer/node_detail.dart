@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/explorer_controller.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_tree.dart';
-import 'package:qora_devtools_overlay/src/ui/theme/devtools_theme.dart';
+import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 /// Values taller than this scroll inside the detail bar.
 const _maxValueHeight = 120.0;
@@ -144,12 +144,17 @@ class NodeDetail extends StatelessWidget {
                 original: value,
                 onEdit: onEdit!,
               )
-            else if (isLeaf)
+            else
+              // A branch shows as capped JSON: its rows are already in the
+              // tree, but a bar with only a size reads as empty. Copy value
+              // still copies the whole branch.
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: _maxValueHeight),
                 child: SingleChildScrollView(
                   child: SelectableText(
-                    value is String ? value : jsonCopyText(value),
+                    isLeaf
+                        ? (value is String ? value : jsonCopyText(value))
+                        : jsonPreviewText(value),
                     style:
                         theme.text.code.copyWith(color: colors.textSecondary),
                   ),

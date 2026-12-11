@@ -23,15 +23,21 @@ All notable changes to this project will be documented in this file.
 
 - Labels in sentence case; tabs show their row count.
 - Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
+- Mutations tab: one row per mutation with its latest call, the last 200.
 
 ### Removed
 
 - `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
-- The dependency on `provider`.
+- The dependencies on `provider` and `qora_devtools_shared`.
 
 ### Fixed
 
 - Timeline filter ignores case on keys; the pause button shows its action.
+- A mutation key that is not JSON no longer breaks the Mutations and Timeline rows.
+- The mutation inspector keeps the variables once the call settles.
+- Resizing across the phone breakpoint no longer breaks the panel with an Overlay error.
+- Opening the panel no longer overflows the stack on web debug builds.
+- Empty states are centred and clear of the panel edges.
 
 ## [0.5.0] - 2026-12-10
 

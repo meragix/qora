@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qora_devtools_overlay/src/ui/shell/shell_geometry.dart';
+import 'package:qora_devtools_overlay/src/shell/shell_geometry.dart';
 
 void main() {
   group('settleSheet', () {
