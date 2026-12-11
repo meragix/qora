@@ -296,24 +296,28 @@ class _DataTab extends StatelessWidget {
     final hint = editable
         ? 'Select a value to copy or edit it. Edits change the cache only, '
             'not the server.'
-        : data == null || query.isInfinite
+        : data == null
             ? null
-            : shaped
-                ? "Read only: shown through the query's toJson option."
-                : switch (limit!) {
-                    JsonEditLimit.tooLarge =>
-                      'Read only: too large to edit safely (over 20,000 '
-                          'values).',
-                    JsonEditLimit.tooDeep =>
-                      'Read only: nested deeper than 64 levels.',
-                    JsonEditLimit.typed => data is Map || data is Iterable
-                        ? 'Read only: contains values that are not JSON, '
-                            'such as models or dates. Only maps, lists and '
-                            'primitives can be edited.'
-                        : 'Read only: ${data.runtimeType} is not JSON data. '
-                            'If it shows as text, give it a toJson() or a '
-                            'toJson option to see its fields.',
-                  };
+            : query.isInfinite
+                // Edits write with setQueryData, which pages do not go
+                // through; without a word the missing pencil reads as a bug.
+                ? 'Read only: infinite query pages cannot be edited.'
+                : shaped
+                    ? "Read only: shown through the query's toJson option."
+                    : switch (limit!) {
+                        JsonEditLimit.tooLarge =>
+                          'Read only: too large to edit safely (over 20,000 '
+                              'values).',
+                        JsonEditLimit.tooDeep =>
+                          'Read only: nested deeper than 64 levels.',
+                        JsonEditLimit.typed => data is Map || data is Iterable
+                            ? 'Read only: contains values that are not JSON, '
+                                'such as models or dates. Only maps, lists and '
+                                'primitives can be edited.'
+                            : 'Read only: ${data.runtimeType} is not JSON data. '
+                                'If it shows as text, give it a toJson() or a '
+                                'toJson option to see its fields.',
+                      };
 
     return Padding(
       padding: [8, 12].edgeInsetsVH,
