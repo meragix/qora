@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 import 'package:qora_devtools_overlay/src/features/timeline/timeline_tab.dart';
+import 'package:qora_devtools_overlay/src/model/timeline_event.dart';
 
 void main() {
   late QoraClient client;
@@ -47,6 +48,57 @@ void main() {
     expect(find.text('2 new events'), findsNothing);
     expect(tester.widgetList(rows()), hasLength(before + 2));
     expect(find.byTooltip('Pause timeline'), findsOneWidget);
+  });
+
+  testWidgets('a narrow docked panel keeps every column clear of overflow',
+      (tester) async {
+    // Just over the phone breakpoint, the default widths do not fit: the
+    // timeline column used to be squeezed under its minimum.
+    for (final width in [600.0, 640.0, 700.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(QoraDevtoolsOverlay(
+        client: client,
+        child: const SizedBox.expand(),
+      ));
+      if (find.byType(TimelineTab).evaluate().isEmpty) {
+        await tester.tap(find.text('Q'));
+      }
+      client.setQueryData<int>(['a'], 1);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull, reason: 'width $width');
+      expect(rows(), findsWidgets, reason: 'width $width');
+      expect(tester.getSize(find.byType(TimelineTab)).width,
+          greaterThanOrEqualTo(200),
+          reason: 'width $width');
+    }
+  });
+
+  testWidgets('a row too narrow for the time drops it instead of overflowing',
+      (tester) async {
+    final event = TimelineEvent(
+      type: TimelineEventType.optimisticUpdate,
+      timestamp: DateTime(2026, 1, 1, 4, 54, 37, 680),
+      key: '["todos",1]',
+      duration: 120,
+    );
+    Widget row(double width) => MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child:
+                  SizedBox(width: width, child: TimelineEventRow(event: event)),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(row(110));
+    expect(tester.takeException(), isNull);
+    expect(find.text('04:54:37.680'), findsNothing);
+
+    await tester.pumpWidget(row(320));
+    expect(find.text('04:54:37.680'), findsOneWidget);
   });
 
   testWidgets('no pill while paused with nothing new', (tester) async {

@@ -161,20 +161,35 @@ class _DesktopLayout extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Guard: ensure center column never collapses below its minimum.
-        double effectiveSecondaryWidth = secondaryWidth;
+        // When the columns do not fit, the center keeps its minimum and the
+        // side columns give way in order: the secondary column down to its
+        // minimum, then the list down to its own, then the secondary column
+        // below its minimum only as a last resort. Squeezing the secondary
+        // column first overflowed its rows just above the phone breakpoint.
+        var effectiveListWidth = listWidth;
+        var effectiveSecondaryWidth = secondaryWidth;
         if (hasSecondary && hasInspector) {
-          final dividers = _kDividerHitWidth * 2;
-          final available =
-              constraints.maxWidth - listWidth - dividers - _kCenterMinWidth;
-          effectiveSecondaryWidth = effectiveSecondaryWidth.clamp(
-              0.0, available.clamp(0.0, effectiveSecondaryWidth));
+          var excess = listWidth +
+              _kDividerHitWidth * 2 +
+              _kCenterMinWidth +
+              secondaryWidth -
+              constraints.maxWidth;
+          double give(double width, double min) {
+            final taken = excess.clamp(0.0, math.max(0.0, width - min));
+            excess -= taken;
+            return width - taken;
+          }
+
+          effectiveSecondaryWidth =
+              give(effectiveSecondaryWidth, _kSecondaryMinWidth);
+          effectiveListWidth = give(effectiveListWidth, _kListMinWidth);
+          effectiveSecondaryWidth = give(effectiveSecondaryWidth, 0);
         }
 
         return Row(
           children: [
             // ── Col 1: list ────────────────────────────────────────────────
-            SizedBox(width: listWidth, child: listColumn),
+            SizedBox(width: effectiveListWidth, child: listColumn),
 
             // ── Divider 1 ───────────────────────────────────────────────────
             if (hasInspector) _ResizeDivider(onDrag: onListDividerDrag),

@@ -246,6 +246,9 @@ class _NewEventsPill extends StatelessWidget {
 
 // ── Event row ────────────────────────────────────────────────────────────────
 
+/// Row width under which [TimelineEventRow] hides the time.
+const double _kMinWidthWithTime = 160;
+
 /// Single row in the timeline list: coloured icon + event type + key + timestamp.
 class TimelineEventRow extends StatelessWidget {
   final TimelineEvent event;
@@ -264,72 +267,77 @@ class TimelineEventRow extends StatelessWidget {
         hoverColor: colors.panel.withValues(alpha: 0.5),
         child: Padding(
           padding: [8, 10].edgeInsetsVH,
-          child: Row(children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: style.color.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(4),
+          // The icon and the time alone take about 116 px; under this
+          // width the time goes so the type and key keep some room.
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: style.color.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Icon(style.icon, size: 12, color: style.color),
               ),
-              child: Icon(style.icon, size: 12, color: style.color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      // setQueryData reports through the optimistic hook,
-                      // but it is not always optimistic: name what happened.
-                      text: event.type == TimelineEventType.optimisticUpdate
-                          ? 'Set Query Data'
-                          : event.type.displayName,
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                      ),
-                      children: [
-                        if (event.duration != null)
-                          TextSpan(
-                            text: ' (${event.duration}ms)',
-                            style: TextStyle(
-                              color: colors.textDisabled,
-                              fontSize: 10,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        // setQueryData reports through the optimistic hook,
+                        // but it is not always optimistic: name what happened.
+                        text: event.type == TimelineEventType.optimisticUpdate
+                            ? 'Set Query Data'
+                            : event.type.displayName,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                        ),
+                        children: [
+                          if (event.duration != null)
+                            TextSpan(
+                              text: ' (${event.duration}ms)',
+                              style: TextStyle(
+                                color: colors.textDisabled,
+                                fontSize: 10,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    event.key != null && event.key != ''
-                        ? event.key!.fmtQueryKey()
-                        : event.mutationId ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: colors.textDisabled,
+                    const SizedBox(height: 2),
+                    Text(
+                      event.key != null && event.key != ''
+                          ? event.key!.fmtQueryKey()
+                          : event.mutationId ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        color: colors.textDisabled,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              if (constraints.maxWidth >= _kMinWidthWithTime)
+                Text(
+                  _fmtTime(event.timestamp),
+                  style: TextStyle(
+                    color: colors.textDisabled,
+                    fontSize: 11,
+                    fontFamily: 'monospace',
                   ),
-                ],
-              ),
-            ),
-            Text(
-              _fmtTime(event.timestamp),
-              style: TextStyle(
-                color: colors.textDisabled,
-                fontSize: 11,
-                fontFamily: 'monospace',
-              ),
-            ),
-          ]),
+                ),
+            ]),
+          ),
         ),
       ),
     );
