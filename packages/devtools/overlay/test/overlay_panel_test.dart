@@ -230,6 +230,38 @@ void main() {
     );
   });
 
+  testWidgets('switching between docked and phone layouts keeps the panel',
+      (tester) async {
+    await openPanel(tester);
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+
+    // A browser window resized across the breakpoint rebuilds the panel
+    // under another parent; its Overlay must not be left holding the
+    // content entry.
+    for (final width in [390.0, 1200.0, 390.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'at width $width');
+      expect(find.text('Qora'), findsOneWidget);
+    }
+  });
+
+  testWidgets('empty lists show a centred message clear of the edges',
+      (tester) async {
+    await openPanel(tester);
+
+    void expectCentred(Finder message) {
+      expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+      expect(tester.getRect(message).left, greaterThanOrEqualTo(24));
+    }
+
+    expectCentred(find.textContaining('No queries in the cache'));
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+    expectCentred(find.textContaining('No mutations yet'));
+  });
+
   testWidgets('a settled mutation keeps its variables; a plain key shows',
       (tester) async {
     await openPanel(tester);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/json_explorer/json_explorer.dart';
 import 'package:qora_devtools_overlay/src/source/inspectable.dart';
 import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
+import 'package:qora_devtools_overlay/src/design/components/empty_state.dart';
 import 'package:qora_devtools_overlay/src/design/components/inspector_widgets.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/num_ext.dart';
@@ -46,12 +47,7 @@ class _MutationInspectorState extends State<MutationInspector>
     final theme = DevtoolsTheme.of(context);
 
     if (detail == null) {
-      return Center(
-        child: Text(
-          'Select a mutation to inspect',
-          style: TextStyle(color: theme.colors.textMuted, fontSize: 13),
-        ),
-      );
+      return const EmptyState(message: 'Select a mutation to inspect');
     }
 
     return Column(

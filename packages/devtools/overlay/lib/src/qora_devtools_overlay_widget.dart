@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/features/mutations/mutations_controller.dart';
 import 'package:qora_devtools_overlay/src/features/queue/queue_controller.dart';
@@ -93,6 +94,11 @@ class _DevtoolsHostState extends State<_DevtoolsHost> {
   @override
   void initState() {
     super.initState();
+    // Web debug builds (DDC) link a library on its first use, on the
+    // current stack. The Lucide icon library is huge: first used deep in
+    // the panel's first build, linking it overflowed the JS stack. Touch
+    // it here, near the root. Debug only, like the overlay itself.
+    assert(LucideIcons.x.codePoint > 0);
     _attach();
   }
 

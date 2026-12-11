@@ -35,6 +35,9 @@ All notable changes to this project will be documented in this file.
 - Timeline filter ignores case on keys; the pause button shows its action.
 - A mutation key that is not JSON no longer breaks the Mutations and Timeline rows.
 - The mutation inspector keeps the variables once the call settles.
+- Resizing across the phone breakpoint no longer breaks the panel with an Overlay error.
+- Opening the panel no longer overflows the stack on web debug builds.
+- Empty states are centred and clear of the panel edges.
 
 ## [0.5.0] - 2026-12-10
 

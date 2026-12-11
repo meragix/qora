@@ -7,7 +7,6 @@ import 'package:qora_devtools_overlay/src/features/queries/query_row.dart';
 import 'package:qora_devtools_overlay/src/features/queries/query_search_bar.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/components/empty_state.dart';
-import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 import 'package:qora_devtools_overlay/src/features/queries/query_search_focus.dart';
@@ -70,13 +69,10 @@ class _QueriesTabState extends State<QueriesTab> {
           ],
         ),
         if (filtered.isEmpty)
-          Padding(
-            padding: 32.edgeInsetsA,
-            child: EmptyState(
-              message: _search.isEmpty
-                  ? 'No queries match the filters.'
-                  : 'No queries match "$_search".',
-            ),
+          EmptyState(
+            message: _search.isEmpty
+                ? 'No queries match the filters.'
+                : 'No queries match "$_search".',
           ),
         Expanded(
           child: ListView.separated(

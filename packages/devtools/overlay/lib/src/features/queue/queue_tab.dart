@@ -20,13 +20,10 @@ class QueueTab extends StatelessWidget {
 
     final entries = notifier.entries;
     if (entries.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: EmptyState(
-          message: 'The mutation queue is empty. Calls to a registered '
-              'mutation with offlineQueue: true wait here until they are '
-              'sent.',
-        ),
+      return const EmptyState(
+        message: 'The mutation queue is empty. Calls to a registered '
+            'mutation with offlineQueue: true wait here until they are '
+            'sent.',
       );
     }
 

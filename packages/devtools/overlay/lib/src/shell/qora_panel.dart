@@ -52,9 +52,12 @@ class _QoraPanelState extends State<QoraPanel> {
   /// Size of the screen above the keyboard, from the last build.
   Size _area = Size.zero;
 
-  /// Stable [OverlayEntry] held for the lifetime of this widget, so the
-  /// header can rebuild without remounting the [Overlay] and its focus.
-  late final OverlayEntry _contentEntry;
+  /// Rebuilds the content entry, which does not rebuild with this widget.
+  final _contentRebuild = ValueNotifier(0);
+
+  /// Moves the content [Overlay] instead of recreating it when the layout
+  /// switches between sheet and docked panel, so focus and tab state stay.
+  final _overlayKey = GlobalKey();
 
   /// Target of the `/` shortcut.
   final _search = QuerySearchFocus();
@@ -64,7 +67,6 @@ class _QoraPanelState extends State<QoraPanel> {
   @override
   void initState() {
     super.initState();
-    _contentEntry = OverlayEntry(builder: _buildContent);
     _settings.addListener(_onSettings);
   }
 
@@ -81,12 +83,13 @@ class _QoraPanelState extends State<QoraPanel> {
   void dispose() {
     _settings.removeListener(_onSettings);
     _search.dispose();
+    _contentRebuild.dispose();
     super.dispose();
   }
 
   void _onSettings() {
     setState(() {});
-    _contentEntry.markNeedsBuild();
+    _contentRebuild.value++;
   }
 
   bool get _isExpanded => _isPhone
@@ -170,7 +173,7 @@ class _QoraPanelState extends State<QoraPanel> {
       _area = area;
       // The header reads both; refresh it after this frame's build.
       WidgetsBinding.instance
-          .addPostFrameCallback((_) => _contentEntry.markNeedsBuild());
+          .addPostFrameCallback((_) => _contentRebuild.value++);
     }
     _sheetSpace = area.height - media.padding.top;
 
@@ -195,7 +198,11 @@ class _QoraPanelState extends State<QoraPanel> {
             search: _search,
             // Overlay provides the ancestor required by TextField (and other
             // focus-aware widgets) for selection handles and autocorrect UI.
-            child: Overlay(initialEntries: [_contentEntry]),
+            child: _ContentOverlay(
+              key: _overlayKey,
+              builder: _buildContent,
+              rebuild: _contentRebuild,
+            ),
           ),
         ),
       ),
@@ -389,4 +396,59 @@ class _ResizeEdge extends StatelessWidget {
         Positioned(left: 0, top: 0, bottom: 0, width: _hitWidth, child: handle),
     };
   }
+}
+
+/// The [Overlay] TextField and menus need, holding the panel content in an
+/// entry it owns.
+///
+/// An [OverlayEntry] stays attached to an [Overlay] that is disposed without
+/// removing it, so an entry reused by a recreated Overlay throws "already
+/// present in a different Overlay". Each state here makes its own entry and
+/// removes it on dispose.
+class _ContentOverlay extends StatefulWidget {
+  const _ContentOverlay({
+    super.key,
+    required this.builder,
+    required this.rebuild,
+  });
+
+  final WidgetBuilder builder;
+
+  /// Notifies when the content must rebuild without this widget changing.
+  final Listenable rebuild;
+
+  @override
+  State<_ContentOverlay> createState() => _ContentOverlayState();
+}
+
+class _ContentOverlayState extends State<_ContentOverlay> {
+  late final OverlayEntry _entry =
+      OverlayEntry(builder: (context) => widget.builder(context));
+
+  @override
+  void initState() {
+    super.initState();
+    widget.rebuild.addListener(_entry.markNeedsBuild);
+  }
+
+  @override
+  void didUpdateWidget(_ContentOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.rebuild != widget.rebuild) {
+      oldWidget.rebuild.removeListener(_entry.markNeedsBuild);
+      widget.rebuild.addListener(_entry.markNeedsBuild);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.rebuild.removeListener(_entry.markNeedsBuild);
+    _entry
+      ..remove()
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Overlay(initialEntries: [_entry]);
 }

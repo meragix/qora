@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
-/// Generic empty-state message widget.
+/// A message in place of an empty list or an unselected detail: centred,
+/// on as many lines as it needs, clear of the panel edges.
 class EmptyState extends StatelessWidget {
   /// Creates empty state widget.
   const EmptyState({
@@ -15,7 +16,14 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text(message, style: DevtoolsTheme.of(context).text.bodyMuted),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: DevtoolsTheme.of(context).text.bodyMuted,
+        ),
+      ),
     );
   }
 }
