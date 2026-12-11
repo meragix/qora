@@ -564,6 +564,13 @@ Decided 2026-12-10: one PR per lot below, one 0.6.0 release. Lot 1 also drops `p
 
 1. Extract shared presentational package and `DevtoolsSource`.
 2. Port the DevTools web UI onto it; decide on dependency graph, network and performance screens.
+3. Additions taken from a review of TanStack Query Devtools (decided 2026-12-11), kept in Qora's look (tokens, Lucide, sentence case, `todos › 1` labels):
+   - **Redact sensitive values** in mutation variables, query data and the explorer: keys such as `password`, `token`, `secret`, `authorization`, `apiKey` are masked by default, with a reveal toggle and a setting to add keys. TanStack shows a login password in clear; screen shares and demo recordings leak it.
+   - **Per-tab status chips**: on Mutations, chips count mutation states (pending, success, error, queued) instead of query states.
+   - **Diagnostic counters** in the query summary: fetch failure count and last failure reason, for retry debugging. First check what the `qora` 1.6 debug state API exposes; anything missing is a core change.
+   - **Simulate offline** from the panel toolbar, to show paused queries and the mutation queue without airplane mode. Needs a public debug hook in `qora` (1.7) that overrides the app's `ConnectivityManager` status.
+   - **`disabled` badge** on query rows, as TanStack shows. The overlay cannot tell today: `entry.lastOptions` is only set by a fetch, and a disabled query never fetches. Needs `qora` to count enabled observers per entry and expose "disabled" (observers, none enabled) in `debugQuerySnapshot`. Moved out of 0.6 on 2026-12-11.
+   - Not taken: the raw query object explorer (internal fields such as `queryHash`, `_defaulted`), raw JSON keys as labels, picture-in-picture (web only), TanStack's visual style.
 
 ---
 
