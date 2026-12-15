@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Deprecated
+
+- `RollbackOptimisticCommand` and `QoraExtensionMethods.rollbackOptimistic`: no bridge handles them.
+
 ## [0.3.0] - 2026-11-17
 
 ### Added

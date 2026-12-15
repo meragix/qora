@@ -64,9 +64,10 @@ abstract final class QoraExtensionMethods {
   /// Required param: `queryKey` (String).
   static const String invalidate = '$prefix.invalidate';
 
-  /// Rolls back an in-progress optimistic update for a given query key.
-  ///
-  /// Required param: `queryKey` (String).
+  /// Was meant to roll back an optimistic update. No bridge handles it: the
+  /// action removed the query instead of restoring it.
+  @Deprecated('No bridge handles this method; it will be removed with '
+      'protocol v2.')
   static const String rollbackOptimistic = '$prefix.rollbackOptimistic';
 
   /// Returns a full [CacheSnapshot] — all active queries and mutations.

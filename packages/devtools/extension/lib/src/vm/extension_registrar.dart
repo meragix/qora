@@ -54,10 +54,6 @@ class ExtensionRegistrar {
       _handleInvalidate,
     );
     developer.registerExtension(
-      QoraExtensionMethods.rollbackOptimistic,
-      _handleRollback,
-    );
-    developer.registerExtension(
       QoraExtensionMethods.getCacheSnapshot,
       _handleCacheSnapshot,
     );
@@ -92,13 +88,6 @@ class ExtensionRegistrar {
     Map<String, String> params,
   ) {
     return handlers.invalidateResponse(params);
-  }
-
-  Future<developer.ServiceExtensionResponse> _handleRollback(
-    String method,
-    Map<String, String> params,
-  ) {
-    return handlers.rollbackResponse(params);
   }
 
   Future<developer.ServiceExtensionResponse> _handleCacheSnapshot(

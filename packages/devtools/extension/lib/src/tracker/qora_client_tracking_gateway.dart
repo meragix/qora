@@ -80,14 +80,6 @@ class QoraClientTrackingGateway implements TrackingGateway {
   }
 
   @override
-  bool rollbackOptimistic(String queryKey) {
-    // restoreQueryData(key, null) clears the optimistic write and reinstates
-    // the pre-optimistic snapshot if one was saved by setQueryData.
-    _client.restoreQueryData<dynamic>(_decodeKey(queryKey), null);
-    return true;
-  }
-
-  @override
   CacheSnapshot getCacheSnapshot() {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 

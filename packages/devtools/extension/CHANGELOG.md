@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Removed
+
+- `ext.qora.rollbackOptimistic`: it removed the query instead of restoring it.
+- `TrackingGateway.rollbackOptimistic` and the unused `auto_register.dart` sketch.
+
 ### Fixed
 
 - A running mutation is named by its `mutationKey` when it has no `queryKey`.

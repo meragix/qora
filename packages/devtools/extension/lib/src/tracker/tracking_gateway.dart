@@ -32,12 +32,6 @@ import 'package:qora_devtools_shared/qora_devtools_shared.dart';
 ///   }
 ///
 ///   @override
-///   Future<bool> rollbackOptimistic(String queryKey) async {
-///     _client.restoreQueryData(queryKey);
-///     return true;
-///   }
-///
-///   @override
 ///   Future<CacheSnapshot> getCacheSnapshot() async { ... }
 /// }
 /// ```
@@ -62,12 +56,6 @@ abstract interface class TrackingGateway {
   ///
   /// Returns `true` when the invalidation was applied.
   FutureOr<bool> invalidate(String queryKey);
-
-  /// Rolls back in-progress optimistic changes for [queryKey].
-  ///
-  /// Returns `true` when rolled back, `false` when no optimistic state exists
-  /// for that key.
-  FutureOr<bool> rollbackOptimistic(String queryKey);
 
   /// Returns a full [CacheSnapshot] for DevTools inspection.
   ///
