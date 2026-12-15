@@ -112,7 +112,15 @@ class QoraClientTrackingGateway implements TrackingGateway {
     // activeMutations only contains currently pending (in-flight) entries.
     // The map key equals event.mutatorId; the query key lives in metadata.
     final mutations = _client.activeMutations.values.map((event) {
-      final mutationKey = (event.metadata?['queryKey'] as String?) ?? '';
+      // Same naming as QoraClient: queryKey, else mutationKey; a key that
+      // is not a String (a List from QoraMutationBuilder) is JSON encoded.
+      final rawKey =
+          event.metadata?['queryKey'] ?? event.metadata?['mutationKey'];
+      final mutationKey = rawKey == null
+          ? ''
+          : rawKey is String
+              ? rawKey
+              : jsonEncode(rawKey);
       return MutationSnapshot(
         id: event.mutatorId,
         key: mutationKey,

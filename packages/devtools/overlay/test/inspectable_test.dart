@@ -19,6 +19,13 @@ class _Plain {
   final String title;
 }
 
+class _Page {
+  const _Page(this.todos, {required this.hasMore});
+  final List<_Todo> todos;
+  final bool hasMore;
+  Map<String, Object?> toJson() => {'todos': todos, 'hasMore': hasMore};
+}
+
 enum _Kind { a }
 
 void main() {
@@ -87,6 +94,38 @@ void main() {
       ],
       'pageParams': [0, 1],
     });
+  });
+
+  test('expands infinite pages that are models with toJson', () {
+    final data = InfiniteData<_Page, int>(
+      pages: const [
+        _Page([_Todo('a')], hasMore: true),
+      ],
+      pageParams: const [1],
+    );
+
+    expect(toInspectable(data), {
+      'pages': [
+        {
+          'todos': [
+            {'title': 'a'},
+          ],
+          'hasMore': true,
+        },
+      ],
+      'pageParams': [1],
+    });
+    // Without toJson a page can only show as text: Dart has no reflection.
+    expect(
+      toInspectable(InfiniteData<_Plain, int>(
+        pages: [_Plain('a')],
+        pageParams: const [1],
+      )),
+      {
+        'pages': ["Instance of '_Plain'"],
+        'pageParams': [1],
+      },
+    );
   });
 
   test('stops at a cycle', () {

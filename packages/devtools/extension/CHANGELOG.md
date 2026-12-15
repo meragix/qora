@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- A running mutation is named by its `mutationKey` when it has no `queryKey`.
+- A `queryKey` that is not a String no longer breaks the cache snapshot.
+
 ## [0.3.0] - 2026-03-16
 
 ### Added

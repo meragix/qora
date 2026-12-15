@@ -11,10 +11,12 @@ Zero overhead in release builds: `QoraDevtoolsOverlay` returns its `child` uncha
 
 ## Features
 
-- **Queries**: one row per cache entry, infinite queries included, with its status (fetching, paused, error, inactive, stale, fresh), observers and time left before it goes stale. Details show the cached data, the options and the cache metadata, with Invalidate, Remove, Mark Stale and Simulate Error actions.
+- **Queries**: one row per cache entry, infinite queries included, with its status (fetching, paused, error, inactive, stale, fresh), observers and time left before it goes stale. Details show the cached data in a searchable explorer (copy value or path, edit JSON leaves), the options and the cache metadata, with Invalidate, Reset, Remove, Trigger loading, Trigger error and Restore actions.
 - **Mutations**: pending and settled mutations, with their variables, result or error, and duration.
 - **Queue**: the calls waiting in `client.mutationQueue` (Qora 1.4): status (queued, sending, blocked, held, failed), attempts, scope, last error and variables. Read only: retrying or discarding stays in the app.
-- **Timeline**: fetches, cancellations, invalidations, `setQueryData` writes, mutations and cache clears, in order.
+- **Timeline**: fetches, cancellations, invalidations, `setQueryData` writes, mutations and cache clears, in order. Pausing keeps the new events aside until you resume.
+
+On desktop, Escape closes the panel and `/` focuses the query search. On touch screens, controls have 48 dp targets.
 
 ## Getting started
 
@@ -44,13 +46,13 @@ void main() {
 }
 ```
 
-`QoraInspector` and `OverlayTracker` are deprecated and will be removed in 0.6.0: drop the tracker from `QoraClient` and use `QoraDevtoolsOverlay(client: ...)`.
+`QoraInspector` and `OverlayTracker` were removed in 0.6.0: drop the tracker from `QoraClient` and use `QoraDevtoolsOverlay(client: ...)`.
 
 ## How it works
 
 The Queries tab reads the cache through the debug API of `qora` 1.5 (`debugQuerySnapshots()` and `debugCacheEvents`), so it shows every entry, including `setQueryData`, `initialData`, failed and infinite queries. Hydrated data appears once the app reads its key. It refreshes at most once per frame and does nothing while the panel is closed. Data is converted for display only when opened in the inspector.
 
-The Mutations and Timeline tabs come from a tracker the overlay attaches with `client.addTracker()`, next to any tracker of the app. It keeps the last 200 events of each channel and serializes nothing. The Queue tab reads `client.mutationQueue`.
+The Mutations and Timeline tabs come from a tracker the overlay attaches with `client.addTracker()`, next to any tracker of the app. It keeps the last 200 timeline events and the last 200 mutations, each with its latest call, and serializes nothing. The Queue tab reads `client.mutationQueue`.
 
 ## Additional information
 
