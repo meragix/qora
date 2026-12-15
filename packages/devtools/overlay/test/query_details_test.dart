@@ -78,6 +78,22 @@ void main() {
     expect(inInspector(find.textContaining('beta')), findsNothing);
   });
 
+  testWidgets('the summary is aligned left in a wide inspector',
+      (tester) async {
+    await mount(tester);
+    await fetch(tester, 'todos');
+    await openOn(tester, 'todos');
+    // Wide enough that the summary is narrower than the inspector.
+    tester.view.physicalSize = const Size(3000, 800);
+    await tester.pumpAndSettle();
+
+    final inspectorLeft = tester.getTopLeft(find.byType(QueryInspector)).dx;
+    final invalidateLeft =
+        tester.getTopLeft(inInspector(find.text('Invalidate'))).dx;
+    // Only the padding and the button's own inset separate them.
+    expect(invalidateLeft - inspectorLeft, lessThan(48));
+  });
+
   testWidgets('a removed query says so instead of an empty pane',
       (tester) async {
     client.setQueryData<int>(['todos'], 1);

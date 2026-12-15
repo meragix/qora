@@ -83,10 +83,13 @@ class _QueryInspectorState extends State<QueryInspector>
       builder: (context, constraints) => Column(
         children: [
           // The summary scrolls on its own past 45 % of the height, so the
-          // tabs keep room on a short sheet.
+          // tabs keep room on a short sheet. It takes the full width so a
+          // short summary stays aligned left rather than centred.
           ConstrainedBox(
-            constraints:
-                BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
+            constraints: BoxConstraints(
+              minWidth: constraints.maxWidth,
+              maxHeight: constraints.maxHeight * 0.45,
+            ),
             child: SingleChildScrollView(
               padding: 12.edgeInsetsA,
               child: _Summary(query: query, controller: controller),
