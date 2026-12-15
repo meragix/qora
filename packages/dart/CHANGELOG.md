@@ -12,6 +12,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `debugSetQueryState()` sets a query state from debugging tools.
 
+### Changed
+
+- `MutationUpdate.metadata` of a registered mutation includes its `mutationKey`.
+
+### Deprecated
+
+- `debugSetQueryError()`; use `debugSetQueryState()`.
+
+### Fixed
+
+- DevTools name a registered mutation by its `mutationKey` instead of its id.
+
 ## [1.5.0] - 2026-12-10
 
 ### Added

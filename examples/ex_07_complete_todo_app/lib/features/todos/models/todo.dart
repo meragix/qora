@@ -43,7 +43,7 @@ class Todo {
     'userId': userId,
     'title': title,
     'completed': completed,
-    // isOptimistic is never persisted — it is always false on disk.
+    // isOptimistic is never persisted: it is always false on disk.
   };
 
   Todo copyWith({bool? completed}) => Todo(
@@ -83,6 +83,14 @@ class TodosPage {
     required this.page,
     required this.hasMore,
   });
+
+  /// Lets the Qora DevTools overlay show the page as a JSON tree instead of
+  /// `Instance of 'TodosPage'`.
+  Map<String, dynamic> toJson() => {
+    'todos': todos.map((t) => t.toJson()).toList(),
+    'page': page,
+    'hasMore': hasMore,
+  };
 }
 
 /// Input for the create-todo mutation.

@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/src/model/query_view.dart';
-import 'package:qora_devtools_overlay/src/source/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_controller.dart';
+import 'package:qora_devtools_overlay/src/source/query_source.dart';
 
 class _FakeConnectivity implements ConnectivityManager {
   final _controller = StreamController<NetworkStatus>.broadcast();
@@ -64,8 +65,9 @@ void main() {
         defaultOptions: QoraOptions(retryCount: 0),
       ),
     );
-    controller = QueriesController(client, schedule: scheduleMicrotask)
-      ..addListener(() => notifications++);
+    controller =
+        QueriesController(QuerySource(client), schedule: scheduleMicrotask)
+          ..addListener(() => notifications++);
     notifications = 0;
   });
 
@@ -105,7 +107,7 @@ void main() {
     await future;
     await pumpEventQueue();
 
-    expect(row(['n']).snapshot.state.dataOrNull, 1);
+    expect(row(['n']).data, 1);
     expect(controller.fetchingCount, 0);
   });
 
@@ -137,9 +139,9 @@ void main() {
     );
     await pumpEventQueue();
 
-    expect(row(['set']).snapshot.state.dataOrNull, 'a');
-    expect(row(['hydrated']).snapshot.state.dataOrNull, 'b');
-    expect(row(['seeded']).snapshot.state.dataOrNull, 'c');
+    expect(row(['set']).data, 'a');
+    expect(row(['hydrated']).data, 'b');
+    expect(row(['seeded']).data, 'c');
   });
 
   test('a query waiting for the network shows paused', () async {
@@ -160,7 +162,7 @@ void main() {
         .watchQuery<int>(key: ['w'], fetcher: () async => 1).listen((_) {});
     await pumpEventQueue();
     expect(row(['w']).status, QueryStatus.stale);
-    expect(row(['w']).snapshot.observerCount, 1);
+    expect(row(['w']).observerCount, 1);
 
     await watch.cancel();
     await pumpEventQueue();
@@ -209,23 +211,162 @@ void main() {
 
     client.setQueryData<int>(['a'], 2);
     await pumpEventQueue();
-    expect(controller.selected?.snapshot.state.dataOrNull, 2);
+    expect(controller.selected?.data, 2);
 
     client.removeQuery(['a']);
     await pumpEventQueue();
     expect(controller.selected, isNull);
   });
 
-  test('actions run on the selected query', () async {
+  Future<void> selectA() async {
     client.setQueryData<int>(['a'], 1);
     await pumpEventQueue();
     controller.select(row(['a']).id);
+  }
 
-    controller.simulateError();
-    expect(client.getQueryState<int>(['a']), isA<Failure<int>>());
+  test('trigger loading, then restore, puts the query back exactly', () async {
+    await selectA();
+    final before = client.debugQuerySnapshot(['a'])!.state;
 
-    controller.markStale();
-    expect(client.debugQuerySnapshot(['a'])!.isStale, isTrue);
+    controller.triggerLoading();
+    await pumpEventQueue();
+    expect(client.getQueryState<int>(['a']), isA<Loading<int>>());
+    expect(controller.canRestoreSelected, isTrue);
+
+    controller.restore();
+    await pumpEventQueue();
+    expect(client.debugQuerySnapshot(['a'])!.state, before);
+    expect(controller.canRestoreSelected, isFalse);
+  });
+
+  test('trigger error keeps the data; restore skips chained triggers',
+      () async {
+    await selectA();
+    final before = client.debugQuerySnapshot(['a'])!.state;
+
+    controller.triggerError();
+    await pumpEventQueue();
+    final failure = client.getQueryState<int>(['a']);
+    expect(failure, isA<Failure<int>>());
+    expect((failure as Failure<int>).previousData, 1);
+
+    controller.triggerLoading();
+    await pumpEventQueue();
+    controller.restore();
+    await pumpEventQueue();
+    expect(client.debugQuerySnapshot(['a'])!.state, before);
+  });
+
+  test('a real change drops the restore point', () async {
+    await selectA();
+    controller.triggerError();
+    await pumpEventQueue();
+
+    client.setQueryData<int>(['a'], 2);
+    await pumpEventQueue();
+    expect(controller.canRestoreSelected, isFalse);
+    expect(controller.actionNotice, contains('changed since the trigger'));
+
+    controller.restore();
+    expect(client.getQueryData<int>(['a']), 2);
+  });
+
+  test('a write in the same frame as restore wins', () async {
+    await selectA();
+    controller.triggerError();
+    await pumpEventQueue();
+
+    // No frame between the write and the tap: the restore point is still
+    // there, but it no longer matches the live state.
+    client.setQueryData<int>(['a'], 2);
+    controller.restore();
+    expect(client.getQueryData<int>(['a']), 2);
+    expect(controller.actionNotice, contains('nothing to restore'));
+
+    controller.invalidate();
+    expect(controller.actionNotice, isNull);
+  });
+
+  test('a trigger after a same-frame write saves the new state', () async {
+    await selectA();
+    controller.triggerError();
+    await pumpEventQueue();
+
+    client.setQueryData<int>(['a'], 3);
+    final fresh = client.debugQuerySnapshot(['a'])!.state;
+    controller.triggerLoading();
+    controller.restore();
+    expect(client.debugQuerySnapshot(['a'])!.state, fresh);
+  });
+
+  test('reset refetches an observed query', () async {
+    var calls = 0;
+    final sub = client.watchQuery<int>(
+        key: ['a'], fetcher: () async => ++calls).listen((_) {});
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    controller.select(row(['a']).id);
+    expect(calls, 1);
+
+    controller.reset();
+    await pumpEventQueue();
+    expect(calls, 2);
+    expect(client.getQueryData<int>(['a']), 2);
+  });
+
+  test('reset during a fetch does not start a second one', () async {
+    var calls = 0;
+    final pending = Completer<int>();
+    final sub = client.watchQuery<int>(
+      key: ['a'],
+      fetcher: () {
+        calls++;
+        return pending.future;
+      },
+    ).listen((_) {});
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    controller.select(row(['a']).id);
+
+    controller.reset();
+    await pumpEventQueue();
+    expect(calls, 1);
+
+    pending.complete(7);
+    await pumpEventQueue();
+    expect(client.getQueryData<int>(['a']), 7);
+  });
+
+  test('editing a path that is gone says so', () async {
+    client.setQueryData<Map<String, dynamic>>([
+      'a'
+    ], {
+      'items': <dynamic>[1]
+    });
+    await pumpEventQueue();
+    controller.select(row(['a']).id);
+
+    expect(
+      controller.editSelectedData(['items', 3], 2),
+      contains('no longer exists'),
+    );
+  });
+
+  test('an error keeping data can be edited', () async {
+    client.setQueryData<Map<String, dynamic>>(['a'], {'n': 1});
+    await pumpEventQueue();
+    controller.select(row(['a']).id);
+    controller.triggerError();
+
+    expect(controller.editSelectedData(['n'], 2), isNull);
+    expect(client.getQueryData<Map<String, dynamic>>(['a']), {'n': 2});
+  });
+
+  test('reset and remove act on the selected query', () async {
+    await selectA();
+
+    controller.reset();
+    expect(client.getQueryState<int>(['a']), isA<Initial<int>>());
 
     controller.remove();
     expect(client.debugQuerySnapshot(['a']), isNull);
@@ -260,8 +401,8 @@ void main() {
   });
 
   test('an inactive query going stale counts as a change', () {
-    final fresh = QueryView.from(_snap(isStale: false));
-    final stale = QueryView.from(_snap(isStale: true));
+    final fresh = queryViewOf(_snap(isStale: false));
+    final stale = queryViewOf(_snap(isStale: true));
 
     expect(fresh.status, stale.status);
     expect(fresh.sameAs(stale), isFalse);

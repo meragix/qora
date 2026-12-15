@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- A light theme that follows the platform brightness.
+- Phone sheet with snap points; docked, resizable panel on large screens.
+- Draggable launcher; the panel respects safe areas and the keyboard.
+- Header status chips filter the Queries list; sort by status, update or key.
+- Settings menu: theme (system, light, dark) and hiding inactive queries.
+- Query details: summary line, then Data, Options and History tabs.
+- Edit JSON query data in place; typed models stay read only.
+- JSON explorer: search, copy value and path, ranges for large lists, keyboard.
+- Timeline pause buffers events behind a "N new events" pill.
+- Shortcuts: Escape closes the panel, `/` focuses the query search.
+- 48 dp touch targets and screen reader labels across the panel.
+
+### Changed
+
+- Labels in sentence case; tabs show their row count.
+- Query actions: Reset, Trigger loading, Trigger error and Restore replace Mark stale and Simulate error.
+- Mutations tab: one row per mutation with its latest call, the last 200.
+
+### Removed
+
+- `QoraInspector` and `OverlayTracker`; use `QoraDevtoolsOverlay(client:)`.
+- The dependencies on `provider` and `qora_devtools_shared`.
+
+### Fixed
+
+- Timeline filter ignores case on keys; the pause button shows its action.
+- A mutation key that is not JSON no longer breaks the Mutations and Timeline rows.
+- The mutation inspector keeps the variables once the call settles.
+- Resizing across the phone breakpoint no longer breaks the panel with an Overlay error.
+- Opening the panel no longer overflows the stack on web debug builds.
+- Empty states are centred and clear of the panel edges.
+- Mutations are listed by `mutationKey` rather than id (needs qora 1.6).
+- List tabs scroll instead of wrapping; the docked list defaults to 300 px.
+- On a phone, Back slides the previous screen in from the left.
+- The query summary stays aligned left in a wide inspector.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

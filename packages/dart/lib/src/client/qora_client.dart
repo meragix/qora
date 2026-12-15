@@ -1461,6 +1461,11 @@ class QoraClient implements MutationTracker {
   /// (e.g. behind a `kDebugMode` guard in the overlay).
   ///
   /// No-op when [key] does not exist in the cache.
+  @Deprecated(
+    'Use debugSetQueryState(key, Failure(error: error, previousData: ...)), '
+    'which can also restore the previous state but notifies no tracker. '
+    'Will be removed in 2.0.0.',
+  )
   void debugSetQueryError(Object key, Object error) {
     _assertNotDisposed();
     final normalized = normalizeKey(key);
@@ -1729,7 +1734,7 @@ class QoraClient implements MutationTracker {
 
     // Notify the tracker about mutation lifecycle transitions.
     if (state.isPending) {
-      final rawKey = metadata?['queryKey'];
+      final rawKey = metadata?['queryKey'] ?? metadata?['mutationKey'];
       final mutationKey = rawKey == null
           ? ''
           : rawKey is String
