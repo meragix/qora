@@ -16,13 +16,15 @@ Server state for Flutter apps that [keep working offline]{.text-primary}
 Qora fetches, caches and synchronizes server data, and keeps your app usable when the network is not. Saved data shows on a cold start, queries pause offline and resume on reconnect, and writes made offline are queued and replayed in order.
 
 #headline
-  :::u-badge
+  :::u-button
   ---
-  color: success
-  variant: outline
-  class: rounded-full
+  color: primary
+  variant: subtle
+  size: sm
+  to: /en/changelog
+  trailing-icon: i-lucide-arrow-right
   ---
-  v1.5.0 is now available
+  What's new in v1.5.0
   :::
 
 #links
@@ -51,17 +53,18 @@ Qora fetches, caches and synchronizes server data, and keeps your app usable whe
   :::prose
 
   ```dart [user_screen.dart]
-  // Cached data on the first frame, kept during refetches and errors.
+  // Cached data on the first frame, kept on refetch and error.
   QoraBuilder<User>(
     queryKey: ['users', userId],
     fetcher: () => api.getUser(userId),
     builder: (context, state, fetchStatus) => Column(children: [
-      if (fetchStatus == FetchStatus.paused) const OfflineBanner(),
+      if (fetchStatus == FetchStatus.paused)
+        const OfflineBanner(),
       if (state.dataOrNull case final user?) UserCard(user),
     ]),
   )
 
-  // Written offline: shown now, sent when the device reconnects.
+  // Written offline: shown now, sent on reconnect.
   QoraMutationBuilder<Comment, String, void>(
     mutator: (text) => api.postComment(text),
     options: MutationOptions(
@@ -69,7 +72,8 @@ Qora fetches, caches and synchronizes server data, and keeps your app usable whe
       optimisticResponse: (text) => Comment.draft(text),
       invalidates: [['comments']],
     ),
-    builder: (context, state, mutate) => SendButton(onSend: mutate),
+    builder: (context, state, mutate) =>
+        SendButton(onSend: mutate),
   )
   ```
 
@@ -81,7 +85,7 @@ Qora fetches, caches and synchronizes server data, and keeps your app usable whe
 Offline, built in
 
 #description
-Not a refetch-on-reconnect flag: three pieces that work together, wired by one widget.
+Not a flag that refetches on reconnect: three pieces that work together, wired by one widget.
 
 #features
   :::u-page-feature
@@ -168,7 +172,7 @@ Everything else you expect from a query library
   icon: i-lucide-split
   ---
   #title
-  Two-axis state
+  State and fetch status, kept apart
   #description
   A sealed `QoraState` you can match exhaustively, plus a separate `FetchStatus`. Previous data is never lost on refetch or error.
   :::
@@ -198,9 +202,9 @@ Everything else you expect from a query library
   icon: i-lucide-monitor
   ---
   #title
-  In-app DevTools
+  DevTools inside your app
   #description
-  A debug-only overlay that shows every query, its state, its staleness and the mutation queue.
+  An overlay, in debug builds only, that shows every query, its state, its staleness and the mutation queue.
   :::
 
   :::u-page-feature
@@ -215,6 +219,10 @@ Everything else you expect from a query library
 ::
 
 ::u-page-section
+---
+ui:
+  features: 'sm:grid-cols-2 lg:grid-cols-4 gap-8'
+---
 #title
 Works with what you already use
 
@@ -263,7 +271,7 @@ Qora owns server data. Keep your state management for UI state, your HTTP client
   #title
   Coming from another library
   #description
-  API mapping from `cached_query`, `flutter_query` and TanStack Query.
+  API mapping from TanStack Query and the `cached_query` and `flutter_query` packages.
   :::
 ::
 
@@ -274,15 +282,14 @@ Qora owns server data. Keep your state management for UI state, your HTTP client
   description: Add one package, wrap your app with QoraScope.auto, and bind a query to a widget. No code generation, no provider scaffolding.
   class: dark:bg-neutral-950
   links:
-    - label: Read the docs
-      to: '/en/getting-started/installation'
+    - label: Write your first query
+      to: '/en/getting-started/quick-start'
       trailingIcon: i-lucide-arrow-right
       size: xl
-    - label: View on GitHub
-      to: 'https://github.com/meragix/qora'
-      target: _blank
+    - label: Browse the examples
+      to: '/en/examples/basic-query'
       variant: outline
-      icon: i-simple-icons-github
+      icon: i-lucide-book-open
       size: xl
   ---
   :::

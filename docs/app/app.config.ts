@@ -13,6 +13,15 @@ export default defineAppConfig({
       primary: "purple",
       neutral: "zinc",
     },
+    prose: {
+      pre: {
+        slots: {
+          // Nuxt UI wraps long code lines, which breaks Dart indentation on
+          // phones: keep lines whole and scroll the block instead.
+          base: "whitespace-pre break-normal",
+        },
+      },
+    },
   },
   socials: {
     discord: "https://discord.gg/meragix",

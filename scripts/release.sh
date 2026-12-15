@@ -63,7 +63,7 @@ PACKAGES=("dart" "flutter" "hooks")
 echo -e "${CYAN}╔════════════════════════════════════════════════╗${NC}"
 echo -e "${CYAN}║  Workspace Release v$VERSION"
 echo -e "${CYAN}╚════════════════════════════════════════════════╝${NC}\n"
-$DRY_RUN && warning "DRY RUN — no files will be modified\n"
+$DRY_RUN && warning "DRY RUN: no files will be modified\n"
 
 # ── 1. Check git status ─────────────────────────────────────────────────
 info "Checking git status..."
@@ -153,6 +153,18 @@ if ! $DRY_RUN && [[ ! "$VERSION" =~ -dev\. ]] && [[ ! "$VERSION" =~ -beta\. ]] &
   perl -i -ne 'print unless /^\[unreleased\]:/' "$CHANGELOG_CORE"
   perl -i -0pe "s{^(\[\d[^\]]*\]: )}{[unreleased]: $REPO_URL/$TAG...HEAD\n[$VERSION]: $REPO_URL/$PREV_TAG...$TAG\n\$1}m" "$CHANGELOG_CORE"
   success "Core CHANGELOG version links updated"
+fi
+
+# ── 6b. Point the landing page badge at the new stable version ──────────
+if [[ ! "$VERSION" =~ -dev\. ]] && [[ ! "$VERSION" =~ -beta\. ]] && [[ ! "$VERSION" =~ -alpha\. ]]; then
+  for LANDING in docs/content/en/index.md docs/content/fr/index.md; do
+    if ! $DRY_RUN; then
+      perl -i -pe "s/((?:What's new in|Nouveautés de la) v)\d+\.\d+\.\d+/\${1}$VERSION/" "$LANDING"
+      grep -q "v$VERSION" "$LANDING" || error "Landing badge not updated in $LANDING"
+      STAGED+=("$LANDING")
+    fi
+  done
+  success "Landing badge → v$VERSION"
 fi
 
 # ── 7. Commit and tag ───────────────────────────────────────────────────
