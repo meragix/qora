@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
 ### Added
 
 - `debugSetQueryState()` sets a query state from debugging tools.
@@ -217,7 +219,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First release: cache, stale-while-revalidate, deduplication and retries.
 
-[unreleased]: https://github.com/meragix/qora/compare/1.5.0...HEAD
+[unreleased]: https://github.com/meragix/qora/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/meragix/qora/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/meragix/qora/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/meragix/qora/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/meragix/qora/compare/1.3.1...1.4.0

@@ -24,7 +24,7 @@ Qora récupère, met en cache et synchronise les données serveur, et garde votr
   to: /fr/changelog
   trailing-icon: i-lucide-arrow-right
   ---
-  Nouveautés de la v1.5.0
+  Nouveautés de la v1.6.0
   :::
 
 #links

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
+### Changed
+
+- Requires `qora` 1.6.0, which names registered mutations in DevTools.
+
 ## [1.5.0] - 2026-12-10
 
 ### Changed

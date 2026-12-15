@@ -24,7 +24,7 @@ Qora fetches, caches and synchronizes server data, and keeps your app usable whe
   to: /en/changelog
   trailing-icon: i-lucide-arrow-right
   ---
-  What's new in v1.5.0
+  What's new in v1.6.0
   :::
 
 #links
