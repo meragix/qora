@@ -3,6 +3,12 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
+### Changed
+
+- Requires `qora_flutter` 1.6.0.
+
 ## [1.5.0] - 2026-12-10
 
 ### Changed

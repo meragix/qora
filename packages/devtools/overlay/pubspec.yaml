@@ -3,7 +3,7 @@ description: >-
   In-app debug overlay for Qora. Injects a floating panel with Queries,
   Mutations, Queue and Timeline tabs into the running Flutter app, with zero
   overhead in release builds.
-version: 0.5.0
+version: 0.6.0
 homepage: https://github.com/meragix/qora
 repository: https://github.com/meragix/qora/tree/main/packages/devtools/overlay
 issue_tracker: https://github.com/meragix/qora/issues
@@ -17,7 +17,7 @@ dependencies:
   flutter:
     sdk: flutter
   lucide_icons_flutter: ^3.1.25
-  qora: ^1.5.0
+  qora: ^1.6.0
 
 dev_dependencies:
   flutter_test:
