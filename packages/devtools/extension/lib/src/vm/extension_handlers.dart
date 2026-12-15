@@ -91,18 +91,6 @@ class ExtensionHandlers {
     return _ok(<String, Object?>{'ok': ok, 'queryKey': queryKey});
   }
 
-  /// Handles `ext.qora.rollbackOptimistic`.
-  Future<developer.ServiceExtensionResponse> rollbackResponse(
-    Map<String, String> params,
-  ) async {
-    final queryKey = params['queryKey'];
-    if (queryKey == null || queryKey.isEmpty) {
-      return _badRequest('Missing required param: queryKey');
-    }
-    final ok = await _gateway.rollbackOptimistic(queryKey);
-    return _ok(<String, Object?>{'ok': ok, 'queryKey': queryKey});
-  }
-
   /// Handles `ext.qora.getCacheSnapshot`.
   Future<developer.ServiceExtensionResponse> snapshotResponse(
     Map<String, String> params,

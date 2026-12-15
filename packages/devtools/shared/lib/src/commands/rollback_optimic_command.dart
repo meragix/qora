@@ -23,10 +23,9 @@ import 'qora_command.dart';
 ///
 /// ## Runtime behaviour
 ///
-/// The extension handler calls `QoraClient.restoreQueryData(key)`.  If no
-/// optimistic snapshot exists for [queryKey] the call is a safe no-op.
-/// The reverted state change pushes a `QueryEvent` back to the DevTools UI
-/// via the normal event stream.
+/// No bridge handles this command any more: the former handler removed the
+/// query instead of restoring a pre-optimistic snapshot, which the core does
+/// not record.
 ///
 /// ## Key serialisation
 ///
@@ -35,6 +34,8 @@ import 'qora_command.dart';
 ///
 /// > **Note:** The filename (`rollback_optimic_command.dart`) contains a
 /// > historical typo; the class name is spelled correctly.
+@Deprecated('No bridge handles this command; it will be removed with '
+    'protocol v2.')
 final class RollbackOptimisticCommand extends QoraCommand {
   /// String-serialised `QoraKey` of the query whose optimistic snapshot
   /// should be restored.
