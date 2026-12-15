@@ -696,8 +696,19 @@ class MutationController<TData, TVariables, TContext> {
     if (_isDisposed) return;
     _state = newState;
     _streamController.add(newState);
-    tracker?.trackMutation(id, newState, metadata: metadata);
+    tracker?.trackMutation(id, newState, metadata: _trackMetadata);
   }
+
+  /// [metadata] plus the registered [MutationOptions.mutationKey], so a
+  /// tracker such as the DevTools can name the call. A `mutationKey` the
+  /// caller already set in [metadata] is kept.
+  late final Map<String, Object?>? _trackMetadata = () {
+    final key = options?.mutationKey;
+    if (key == null || (metadata?.containsKey('mutationKey') ?? false)) {
+      return metadata;
+    }
+    return {...?metadata, 'mutationKey': key};
+  }();
 
   void _assertNotDisposed() {
     if (_isDisposed) {

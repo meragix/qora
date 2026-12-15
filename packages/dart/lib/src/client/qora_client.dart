@@ -1734,7 +1734,7 @@ class QoraClient implements MutationTracker {
 
     // Notify the tracker about mutation lifecycle transitions.
     if (state.isPending) {
-      final rawKey = metadata?['queryKey'];
+      final rawKey = metadata?['queryKey'] ?? metadata?['mutationKey'];
       final mutationKey = rawKey == null
           ? ''
           : rawKey is String

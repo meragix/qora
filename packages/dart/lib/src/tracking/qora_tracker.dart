@@ -153,7 +153,8 @@ abstract interface class QoraTracker {
   ///
   /// [id] is the stable controller identifier (e.g. `'mutation_3'`).
   /// [key] is the associated query key from the mutation's metadata
-  /// (`metadata['queryKey']`), or an empty string when not provided.
+  /// (`metadata['queryKey']`), else its registered `mutationKey`, or an
+  /// empty string when neither is set.
   /// [variables] are the arguments passed to the mutator (type-erased).
   void onMutationStarted(String id, String key, Object? variables);
 
