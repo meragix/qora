@@ -9,7 +9,8 @@ import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 const double _kListMinWidth = 180.0;
 const double _kListMaxWidth = 400.0;
-const double _kListDefaultWidth = 260.0;
+// Fits the three tab labels with two-digit counts without scrolling.
+const double _kListDefaultWidth = 300.0;
 
 const double _kSecondaryMinWidth = 200.0;
 const double _kSecondaryMaxWidth = 500.0;
@@ -271,7 +272,7 @@ class _ResizeDividerState extends State<_ResizeDivider> {
 // Mobile: slide stack
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _MobileLayout extends StatelessWidget {
+class _MobileLayout extends StatefulWidget {
   final Widget listColumn;
   final Widget? inspectorColumn;
   final Widget? secondaryColumn;
@@ -287,15 +288,41 @@ class _MobileLayout extends StatelessWidget {
   });
 
   @override
+  State<_MobileLayout> createState() => _MobileLayoutState();
+}
+
+class _MobileLayoutState extends State<_MobileLayout> {
+  // The screen shown before the current one: the current screen slides in
+  // from its side, so Back brings the list in from the left.
+  late PanelScreen _previousScreen = widget.currentScreen;
+
+  @override
+  void didUpdateWidget(_MobileLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentScreen != widget.currentScreen) {
+      _previousScreen = oldWidget.currentScreen;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentScreen = widget.currentScreen;
+    final listColumn = widget.listColumn;
+    final inspectorColumn = widget.inspectorColumn;
+    final secondaryColumn = widget.secondaryColumn;
+    final onNavigate = widget.onNavigate;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
       transitionBuilder: (child, animation) {
         final screenIndex = _indexOf(currentScreen);
         final childIndex = _indexFromKey(child.key);
-        final goingForward = childIndex >= screenIndex;
+        // A screen other than the current one sits on its own side of it;
+        // the current one comes from the side of the screen it replaces.
+        final fromRight = childIndex == screenIndex
+            ? _indexOf(_previousScreen) <= screenIndex
+            : childIndex > screenIndex;
         final begin =
-            goingForward ? const Offset(1.0, 0.0) : const Offset(-1.0, 0.0);
+            fromRight ? const Offset(1.0, 0.0) : const Offset(-1.0, 0.0);
         return SlideTransition(
           position: Tween(begin: begin, end: Offset.zero).animate(
             CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),

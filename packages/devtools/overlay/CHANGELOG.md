@@ -38,6 +38,10 @@ All notable changes to this project will be documented in this file.
 - Resizing across the phone breakpoint no longer breaks the panel with an Overlay error.
 - Opening the panel no longer overflows the stack on web debug builds.
 - Empty states are centred and clear of the panel edges.
+- Mutations are listed by `mutationKey` rather than id (needs qora 1.6).
+- List tabs scroll instead of wrapping; the docked list defaults to 300 px.
+- On a phone, Back slides the previous screen in from the left.
+- The query summary stays aligned left in a wide inspector.
 
 ## [0.5.0] - 2026-12-10
 

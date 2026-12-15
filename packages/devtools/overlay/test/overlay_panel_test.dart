@@ -1,10 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qora/qora.dart';
 import 'package:qora_devtools_overlay/qora_devtools_overlay.dart';
 import 'package:qora_devtools_overlay/src/features/queue/queue_inspector.dart';
+import 'package:qora_devtools_overlay/src/features/mutations/mutation_row.dart';
+import 'package:qora_devtools_overlay/src/features/queries/queries_tab.dart';
+import 'package:qora_devtools_overlay/src/features/queries/query_row.dart';
+import 'package:qora_devtools_overlay/src/features/queue/queue_row.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
 
 class _Todo {
@@ -51,6 +56,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The call is also listed in the Mutations tab and the timeline.
+  final queueRow = find.descendant(
+    of: find.byType(QueueRow),
+    matching: find.text('todos.save'),
+  );
+
   Future<void> queueRefusedTodo(WidgetTester tester) async {
     final controller = MutationController<void, _Todo, void>(
       options: const MutationOptions(
@@ -80,6 +91,37 @@ void main() {
     await queueRefusedTodo(tester);
     expect(find.text('Queue (1)'), findsOneWidget);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('tab labels are whole and on one line at text scale $scale',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openPanel(tester);
+      for (final label in ['Queries (0)', 'Mutations (0)', 'Queue (0)']) {
+        final paragraph =
+            tester.renderObject<RenderParagraph>(find.text(label));
+        final lines = paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: label.length),
+            )
+            .map((box) => box.top)
+            .toSet();
+        expect(lines, hasLength(1), reason: '"$label" wraps');
+        // Laid out at its natural width: neither squeezed nor clipped.
+        expect(
+          paragraph.size.width,
+          closeTo(paragraph.getMaxIntrinsicWidth(double.infinity), 0.5),
+          reason: '"$label" is narrowed',
+        );
+        expect(
+          tester.getRect(find.text(label)).width,
+          paragraph.size.width,
+          reason: '"$label" is scaled',
+        );
+      }
+    });
+  }
 
   testWidgets('a header menu closes on a tap outside it', (tester) async {
     // The overlay usually wraps MaterialApp, so nothing above the panel
@@ -113,12 +155,15 @@ void main() {
     await openPanel(tester);
     await queueRefusedTodo(tester);
 
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Queue ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Queue ('));
     await tester.pumpAndSettle();
-    expect(find.text('todos.save'), findsOneWidget);
+    expect(queueRow, findsOneWidget);
     expect(find.textContaining('failed'), findsOneWidget);
 
-    await tester.tap(find.text('todos.save'));
+    await tester.tap(queueRow);
     await tester.pumpAndSettle();
     expect(find.text('Queue inspector'), findsOneWidget);
     expect(find.text('Last error'), findsOneWidget);
@@ -144,9 +189,12 @@ void main() {
       (tester) async {
     await openPanel(tester);
     await queueRefusedTodo(tester);
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Queue ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Queue ('));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('todos.save'));
+    await tester.tap(queueRow);
     await tester.pumpAndSettle();
 
     client.mutationQueue
@@ -257,9 +305,63 @@ void main() {
     );
   });
 
+  testWidgets('a registered mutation is listed under its mutationKey',
+      (tester) async {
+    await openPanel(tester);
+    await queueRefusedTodo(tester);
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(MutationRow),
+        matching: find.text('todos.save'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('on a phone, Back slides the list in from the left',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(QoraDevtoolsOverlay(
+      client: client,
+      child: const SizedBox.expand(),
+    ));
+    await tester.tap(find.text('Q'));
+    await tester.pumpAndSettle();
+    client.setQueryData<int>(['todos'], 1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(QueryRow));
+    await tester.pumpAndSettle();
+
+    final inspectorAtRest = tester.getTopLeft(find.text('Inspector')).dx;
+    await tester.tap(find.text('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // Mid-transition: the list comes back from where it left, the left edge.
+    expect(tester.getTopLeft(find.byType(QueriesTab)).dx, lessThan(0));
+    // The inspector leaves the way it came in, by the right edge.
+    expect(
+      tester.getTopLeft(find.text('Inspector')).dx,
+      greaterThan(inspectorAtRest),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(QueriesTab)).dx, 0);
+  });
+
   testWidgets('switching between docked and phone layouts keeps the panel',
       (tester) async {
     await openPanel(tester);
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
 
@@ -284,6 +386,9 @@ void main() {
     }
 
     expectCentred(find.textContaining('No queries in the cache'));
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
     expectCentred(find.textContaining('No mutations yet'));
@@ -302,6 +407,9 @@ void main() {
     await tester.runAsync(() => save.mutate({'title': 'Hello'}));
     await tester.pumpAndSettle();
 
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -344,6 +452,9 @@ void main() {
     expect(find.text('Refetch'), findsNothing);
     expect(find.text('Is invalidated:'), findsNothing);
 
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('users').first);

@@ -9,6 +9,7 @@ import 'package:qora_devtools_overlay/src/features/queries/queries_controller.da
 import 'package:qora_devtools_overlay/src/features/queries/queries_tab.dart';
 import 'package:qora_devtools_overlay/src/features/mutations/mutations_tab.dart';
 import 'package:qora_devtools_overlay/src/features/queue/queue_tab.dart';
+import 'package:qora_devtools_overlay/src/design/num_ext.dart';
 import 'package:qora_devtools_overlay/src/design/panel_scope.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_spacing.dart';
 import 'package:qora_devtools_overlay/src/design/theme/devtools_theme.dart';
@@ -87,6 +88,11 @@ class _LeftPanelState extends State<LeftPanel>
               Tab(child: _QueueTabLabel()),
             ],
             labelStyle: DevtoolsTheme.of(context).text.tab,
+            // Scrollable so a narrow column or a large text scale never
+            // wraps or clips a label; same layout as the inspector tabs.
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: 10.edgeInsetsH,
           ),
         ),
         Expanded(
@@ -111,7 +117,7 @@ class _QueriesTabLabel extends StatelessWidget {
   const _QueriesTabLabel();
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => _TabLabel(
       'Queries (${context.watchPanel<QueriesController>().queries.length})');
 }
 
@@ -119,7 +125,7 @@ class _MutationsTabLabel extends StatelessWidget {
   const _MutationsTabLabel();
 
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => _TabLabel(
       'Mutations (${context.watchPanel<MutationsController>().mutations.length})');
 }
 
@@ -127,6 +133,18 @@ class _QueueTabLabel extends StatelessWidget {
   const _QueueTabLabel();
 
   @override
+  Widget build(BuildContext context) => _TabLabel(
+      'Queue (${context.watchPanel<QueueController>().entries.length})');
+}
+
+/// A tab label on one line: the bar scrolls when the docked list column is
+/// too narrow, so a larger text scale is kept rather than shrunk.
+class _TabLabel extends StatelessWidget {
+  const _TabLabel(this.text);
+
+  final String text;
+
+  @override
   Widget build(BuildContext context) =>
-      Text('Queue (${context.watchPanel<QueueController>().entries.length})');
+      Text(text, maxLines: 1, softWrap: false);
 }

@@ -136,6 +136,9 @@ void main() {
         ('Mutations', MutationRow),
         ('Queue', QueueRow),
       ]) {
+        // The tab bar scrolls when the labels are wider than the column.
+        await tester.ensureVisible(find.textContaining('$tab (').first);
+        await tester.pumpAndSettle();
         await tester.tap(find.textContaining('$tab (').first);
         await tester.pumpAndSettle();
         check(tab);

@@ -123,6 +123,9 @@ void main() {
       (tester) async {
     await pump(tester);
     await open(tester);
+    // The tab bar scrolls when the labels are wider than the column.
+    await tester.ensureVisible(find.textContaining('Mutations ('));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mutations ('));
     await tester.pumpAndSettle();
 
