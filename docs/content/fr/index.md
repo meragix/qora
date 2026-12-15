@@ -1,7 +1,7 @@
 ---
 seo:
-  title: Le state serveur pour les apps Flutter qui fonctionnent hors-ligne
-  description: Récupérer, mettre en cache et synchroniser les données serveur dans Flutter. Données sauvegardées au démarrage, requêtes en pause hors-ligne, écritures mises en file et rejouées à la reconnexion. Inspiré de TanStack Query, sans génération de code.
+  title: L'état serveur pour les apps Flutter qui fonctionnent hors ligne
+  description: Récupérer, mettre en cache et synchroniser les données serveur dans Flutter. Données sauvegardées au démarrage, requêtes en pause hors ligne, écritures mises en file et rejouées à la reconnexion. Inspiré de TanStack Query, sans génération de code.
 ---
 
 ::u-page-hero
@@ -10,19 +10,21 @@ orientation: horizontal
 ---
 
 #title
-Le state serveur pour les apps Flutter qui [fonctionnent hors-ligne]{.text-primary}
+L'état serveur pour les apps Flutter qui [fonctionnent hors ligne]{.text-primary}
 
 #description
-Qora récupère, met en cache et synchronise les données serveur, et garde votre application utilisable quand le réseau ne l'est pas. Les données sauvegardées s'affichent dès le démarrage, les requêtes se mettent en pause hors-ligne et reprennent à la reconnexion, et les écritures faites hors-ligne sont mises en file puis rejouées dans l'ordre.
+Qora récupère, met en cache et synchronise les données serveur, et garde votre application utilisable quand le réseau ne l'est pas. Les données sauvegardées s'affichent dès le démarrage, les requêtes se mettent en pause hors ligne et reprennent à la reconnexion, et les écritures faites hors ligne sont mises en file puis rejouées dans l'ordre.
 
 #headline
-  :::u-badge
+  :::u-button
   ---
-  color: success
-  variant: outline
-  class: rounded-full
+  color: primary
+  variant: subtle
+  size: sm
+  to: /fr/changelog
+  trailing-icon: i-lucide-arrow-right
   ---
-  v1.5.0 est disponible
+  Nouveautés de la v1.5.0
   :::
 
 #links
@@ -44,24 +46,25 @@ Qora récupère, met en cache et synchronise les données serveur, et garde votr
   to: 'https://github.com/meragix/qora'
   variant: outline
   ---
-  Star sur GitHub
+  Voir sur GitHub
   :::
 
 #default
   :::prose
 
   ```dart [user_screen.dart]
-  // Données du cache dès la première frame, conservées pendant refetchs et erreurs.
+  // Cache dès la première frame, gardé au refetch et en erreur.
   QoraBuilder<User>(
     queryKey: ['users', userId],
     fetcher: () => api.getUser(userId),
     builder: (context, state, fetchStatus) => Column(children: [
-      if (fetchStatus == FetchStatus.paused) const OfflineBanner(),
+      if (fetchStatus == FetchStatus.paused)
+        const OfflineBanner(),
       if (state.dataOrNull case final user?) UserCard(user),
     ]),
   )
 
-  // Écrit hors-ligne : affiché tout de suite, envoyé à la reconnexion.
+  // Hors ligne : affiché tout de suite, envoyé à la reconnexion.
   QoraMutationBuilder<Comment, String, void>(
     mutator: (text) => api.postComment(text),
     options: MutationOptions(
@@ -69,7 +72,8 @@ Qora récupère, met en cache et synchronise les données serveur, et garde votr
       optimisticResponse: (text) => Comment.draft(text),
       invalidates: [['comments']],
     ),
-    builder: (context, state, mutate) => SendButton(onSend: mutate),
+    builder: (context, state, mutate) =>
+        SendButton(onSend: mutate),
   )
   ```
 
@@ -78,10 +82,10 @@ Qora récupère, met en cache et synchronise les données serveur, et garde votr
 
 ::u-page-section
 #title
-Le hors-ligne, intégré
+Le hors ligne, intégré
 
 #description
-Pas un simple flag de refetch à la reconnexion : trois briques qui travaillent ensemble, branchées par un seul widget.
+Pas un simple drapeau qui relance les requêtes à la reconnexion : trois briques qui travaillent ensemble, branchées par un seul widget.
 
 #features
   :::u-page-feature
@@ -101,9 +105,9 @@ Pas un simple flag de refetch à la reconnexion : trois briques qui travaillent 
   to: /fr/core-concepts/offline
   ---
   #title
-  [Des requêtes qui savent qu'elles sont hors-ligne]{.text-primary}
+  [Des requêtes qui savent qu'elles sont hors ligne]{.text-primary}
   #description
-  Les requêtes se mettent en pause quand l'appareil est hors-ligne et le signalent via `FetchStatus.paused` : l'UI distingue « pas de réseau » de « chargement ». Elles reprennent à la reconnexion, avec du jitter pour éviter le thundering herd.
+  Les requêtes se mettent en pause quand l'appareil est hors ligne et le signalent via `FetchStatus.paused` : l'UI distingue « pas de réseau » de « chargement ». Elles reprennent à la reconnexion, avec un léger délai aléatoire pour que tous les appareils ne relancent pas leurs requêtes au même instant.
   :::
 
   :::u-page-feature
@@ -114,7 +118,7 @@ Pas un simple flag de refetch à la reconnexion : trois briques qui travaillent 
   #title
   [Des écritures qui attendent le réseau]{.text-primary}
   #description
-  Les mutations faites hors-ligne renvoient un résultat optimiste immédiatement et sont rejouées dans l'ordre à la reconnexion. Les écritures enregistrées sont stockées avec `PersistQoraClient` : elles survivent à un redémarrage.
+  Les mutations faites hors ligne renvoient un résultat optimiste immédiatement et sont rejouées dans l'ordre à la reconnexion. Les écritures enregistrées sont stockées avec `PersistQoraClient` : elles survivent à un redémarrage.
   :::
 ::
 
@@ -168,7 +172,7 @@ Tout ce qu'on attend d'une bibliothèque de requêtes
   icon: i-lucide-split
   ---
   #title
-  État sur deux axes
+  État et statut de fetch, séparés
   #description
   Un `QoraState` scellé à matcher de façon exhaustive, plus un `FetchStatus` séparé. Les données précédentes ne sont jamais perdues lors d'un refetch ou d'une erreur.
   :::
@@ -198,9 +202,9 @@ Tout ce qu'on attend d'une bibliothèque de requêtes
   icon: i-lucide-monitor
   ---
   #title
-  DevTools dans l'app
+  DevTools dans votre app
   #description
-  Un overlay actif en debug uniquement qui affiche chaque requête, son état, sa fraîcheur et la file de mutations.
+  Un overlay, actif dans les builds de debug uniquement, qui affiche chaque requête, son état, sa fraîcheur et la file de mutations.
   :::
 
   :::u-page-feature
@@ -215,6 +219,10 @@ Tout ce qu'on attend d'une bibliothèque de requêtes
 ::
 
 ::u-page-section
+---
+ui:
+  features: 'sm:grid-cols-2 lg:grid-cols-4 gap-8'
+---
 #title
 Compatible avec ce que vous utilisez déjà
 
@@ -263,7 +271,7 @@ Qora gère les données serveur. Gardez votre state management pour l'état de l
   #title
   Vous venez d'une autre bibliothèque
   #description
-  Correspondance des API depuis `cached_query`, `flutter_query` et TanStack Query.
+  Correspondance des API depuis TanStack Query et les packages `cached_query` et `flutter_query`.
   :::
 ::
 
@@ -274,15 +282,14 @@ Qora gère les données serveur. Gardez votre state management pour l'état de l
   description: Ajoutez un package, enveloppez votre app avec QoraScope.auto et liez une requête à un widget. Pas de génération de code, pas d'échafaudage de providers.
   class: dark:bg-neutral-950
   links:
-    - label: Lire la documentation
-      to: '/fr/getting-started/installation'
+    - label: Écrire votre première requête
+      to: '/fr/getting-started/quick-start'
       trailingIcon: i-lucide-arrow-right
       size: xl
-    - label: Voir sur GitHub
-      to: 'https://github.com/meragix/qora'
-      target: _blank
+    - label: Parcourir les exemples
+      to: '/fr/examples/basic-query'
       variant: outline
-      icon: i-simple-icons-github
+      icon: i-lucide-book-open
       size: xl
   ---
   :::
